@@ -1,0 +1,12 @@
+import {it,expect,vi} from "vitest";
+vi.mock("@/database",()=>({database:{}}));
+import {effectiveStoreRoles,storeAccessPredicate} from "@/services/helper";
+import {storeMemberInput,storeAccessQuery} from "@/schemas/membership";
+import {memberInput} from "@/schemas/commerce";
+import {PgDialect} from "drizzle-orm/pg-core";
+import {sql} from "drizzle-orm";
+const userId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+it("separates org roles from branch roles at the request boundary",()=>{expect(memberInput.parse({userId,role:"member"}).role).toBe("member");expect(memberInput.safeParse({userId,role:"manager"}).success).toBe(false);expect(memberInput.safeParse({userId,role:"inventory"}).success).toBe(false);expect(storeMemberInput.safeParse({userId,role:"admin"}).success).toBe(false);expect(storeMemberInput.safeParse({userId,role:"owner"}).success).toBe(false);expect(storeMemberInput.parse({userId,role:"manager"}).role).toBe("manager");});
+it("does not accept a browser-selected org/store identity inside assignment payloads",()=>{expect(storeMemberInput.safeParse({userId,role:"staff",orgId:userId,storeId:userId}).success).toBe(false);expect(storeAccessQuery.safeParse({permission:"owner"}).success).toBe(false);});
+it("grants managers branch authority without treating staff as finance or inventory",()=>{expect(effectiveStoreRoles(["finance"])).toEqual(["manager","finance"]);expect(effectiveStoreRoles(["inventory"])).not.toContain("staff");expect(effectiveStoreRoles(["fulfillment"])).toContain("staff");expect(effectiveStoreRoles([])).toEqual(["manager"]);});
+it("binds row predicates to the exact actor and qualified outer branch columns",()=>{const query=new PgDialect().sqlToQuery(storeAccessPredicate({id:userId,subject:"fixture",application:"restaurant"},sql`o.merchant_id`,sql`o.team_id`,["finance"]));expect(query.sql).toContain('commerce.member');expect(query.sql).toContain('commerce.team_member');expect(query.sql).toContain('sm.team_id=o.team_id');expect(query.params.filter(v=>v===userId)).toHaveLength(2);expect(query.params).not.toContain("staff");});

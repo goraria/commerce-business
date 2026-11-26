@@ -1,0 +1,47 @@
+{
+  "name": "@gorth/commerce-business",
+  "version": "0.0.0",
+  "description": "",
+  "main": ".output/server/index.mjs",
+  "type": "module",
+  "keywords": [],
+  "author": "",
+  "license": "GORTH",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "build": "tsc --noEmit && nitro build",
+    "dev": "nitro dev --port 5059 --host 0.0.0.0",
+    "preview": "nitro preview --port 5059",
+    "start": "bun .output/server/index.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --configLoader native --no-cache",
+    "test:cloud": "vitest run --config vitest.cloud.config.ts --configLoader native --no-cache",
+    "database:migrate": "bun scripts/migrate.mjs",
+    "database:generate": "drizzle-kit generate",
+    "worker": "bun scripts/worker.mjs"
+  },
+  "imports": {
+    "#*": "./*"
+  },
+  "dependencies": {
+    "@gorth-com/principle": "^0.0.0-alpha.7",
+    "@gorth-com/structure": "^0.0.0-alpha.7",
+    "better-auth": "1.7.16",
+    "dotenv": "^18.0.9",
+    "drizzle-orm": "1.0.0-rc.4",
+    "nitro": "3.0.261103-rc",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/pg": "8.23.1",
+    "@vercel/node": "^29.0.1",
+    "drizzle-kit": "1.0.0-rc.4",
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "prettier": "^3.9.10",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.1",
+    "vitest": "5.1.0"
+  }
+}

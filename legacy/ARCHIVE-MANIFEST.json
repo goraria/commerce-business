@@ -1,0 +1,590 @@
+{
+  "description": "Commerce before removing local Organization/Team/Member ownership. Secrets, dependencies and lockfiles excluded.",
+  "files": [
+    {
+      "path": "app/error.ts",
+      "bytes": 1458,
+      "sha256": "7b4ca2bfb612e92ce172becf1957543150f946e23210c39d94992d19c6d4fd94"
+    },
+    {
+      "path": "controllers/cart.ts",
+      "bytes": 1825,
+      "sha256": "984f665b231e6d8cb19e520c84b9aa12d61a63210e64a7557f59651d37db1884"
+    },
+    {
+      "path": "controllers/catalog.ts",
+      "bytes": 3550,
+      "sha256": "6f74e6d0b25192af4f7e5e45fd5eee61f6eae83a6310da350d9636ead6a17536"
+    },
+    {
+      "path": "controllers/cost.ts",
+      "bytes": 510,
+      "sha256": "213e3bf29472ca1ef3a9654818c4df356dd8051840b21fbd051f7c9e310a6e16"
+    },
+    {
+      "path": "controllers/customer.ts",
+      "bytes": 1591,
+      "sha256": "79bfd5b0259aefb40ffdab7dac8fbe4ff1fc543fee069c4718303a7f0e32fac4"
+    },
+    {
+      "path": "controllers/fulfillment.ts",
+      "bytes": 825,
+      "sha256": "eae7f956596c8e2fce54728721eade8508756bf6a4e3beb9103791fe67eb300d"
+    },
+    {
+      "path": "controllers/inventory.ts",
+      "bytes": 1540,
+      "sha256": "17edbb1afb5934cffaa229ebf85516179931aa27891ad4870a9f317d440ca0c9"
+    },
+    {
+      "path": "controllers/loyalty.ts",
+      "bytes": 1957,
+      "sha256": "358629468933b7f71e6df44e47305a5bab152628c9f5c674b9e976defedf8457"
+    },
+    {
+      "path": "controllers/maintenance.ts",
+      "bytes": 945,
+      "sha256": "54ddbc48f418071ba87d9996d517b2414655bf3114cbc862478dc940b14176ab"
+    },
+    {
+      "path": "controllers/merchant-detail.ts",
+      "bytes": 553,
+      "sha256": "1124dd4b167999c956a294e9ac5b31a361be6cf3fde0dc7948836d6b1a8018b4"
+    },
+    {
+      "path": "controllers/merchant.ts",
+      "bytes": 2314,
+      "sha256": "6e4209465d8f7adc94e7f2f9d5c17ebd854098473392c927319fec767aea8557"
+    },
+    {
+      "path": "controllers/order.ts",
+      "bytes": 3262,
+      "sha256": "8a265c607d43ebca3e68711668a4064e4ef9e5bb0dc50e7880249d9a24ca935f"
+    },
+    {
+      "path": "controllers/organization.ts",
+      "bytes": 5347,
+      "sha256": "94ed94c1ecb9108745fe89b185a09cc4e8aa9914c6d7b86c863b475dbdde103f"
+    },
+    {
+      "path": "controllers/pricing.ts",
+      "bytes": 1905,
+      "sha256": "c600fc12a0bd0011569cd56a6c5f47ae4cbc56b265e26935a4b5dc6e62235339"
+    },
+    {
+      "path": "controllers/procurement.ts",
+      "bytes": 2150,
+      "sha256": "701842ba1950813dff0d5848e393d345cd323f7f2fff2d4893bb7250a3d307ff"
+    },
+    {
+      "path": "controllers/product-draft.ts",
+      "bytes": 585,
+      "sha256": "c1c08fb7e32950b97ae369d663ad930eb6f58fe29691bd75dd1428871449172a"
+    },
+    {
+      "path": "controllers/state.ts",
+      "bytes": 660,
+      "sha256": "13a3661aa423b7bb28d7e6f69f86eaf3bd06a85d0dcb644a6445d9f643f8afe8"
+    },
+    {
+      "path": "controllers/store-membership.ts",
+      "bytes": 1046,
+      "sha256": "38a2eeeeaaa0fca9b5e4ea466613586f37bd5a0ae522271fa1ab3bcfe86a410b"
+    },
+    {
+      "path": "controllers/storefront.ts",
+      "bytes": 4032,
+      "sha256": "9ef5bc49d2d3e1c50482c0b595b862b7ae289ec7309246f5b02adfeb6036ca85"
+    },
+    {
+      "path": "controllers/studio.ts",
+      "bytes": 521,
+      "sha256": "762ceb72016b9cebb99037a563e3f35f206ba0bfbe6cec67a744244ecbac17b6"
+    },
+    {
+      "path": "controllers/summary.ts",
+      "bytes": 389,
+      "sha256": "008616044c0cc32a53222383c313ce6e14ea36e9a6f1d2523e328f15f55c1e1f"
+    },
+    {
+      "path": "controllers/user.ts",
+      "bytes": 332,
+      "sha256": "aa4811712e0de1e5692201e22d20243fd1899f00710a4748fab137c17d7e45dd"
+    },
+    {
+      "path": "controllers/variant-query.ts",
+      "bytes": 507,
+      "sha256": "be4290c2ad59316f7a5913a80beda9fa1bb9712c91460cfd405d238c91d4ac08"
+    },
+    {
+      "path": "controllers/workbench.ts",
+      "bytes": 568,
+      "sha256": "4c996ea36f4a5e9c2ad530f9db9617ef5ad55d4a80a12054b63d0ecb5b721f3c"
+    },
+    {
+      "path": "database/index.ts",
+      "bytes": 632,
+      "sha256": "7e4e1813f3ac244f10557a250003df2645d2a5ffdf954c6ce6b4b02d2594bdd2"
+    },
+    {
+      "path": "database/migrations/20261029-commerce-delivery.sql",
+      "bytes": 1158,
+      "sha256": "dbc14f11c2821f7f5db07c98485f3d709183f949d837441fb872b19249c0db0b"
+    },
+    {
+      "path": "database/migrations/20261029-commerce.sql",
+      "bytes": 16283,
+      "sha256": "00447431390f4ff500a173a743c98917ba85d4cdeda65d3bcf00f7782a115cb9"
+    },
+    {
+      "path": "database/migrations/20261030-business-scope.sql",
+      "bytes": 148,
+      "sha256": "3519eb7213c17db153c78af044cbb399e5c0c09b4c1afb96afceefa83855b559"
+    },
+    {
+      "path": "database/migrations/20261030-catalog-slug.sql",
+      "bytes": 178,
+      "sha256": "c2af1ba54b5018e758e1cec7ce8a014e7f174ba2836420313991640dd1a9bf9d"
+    },
+    {
+      "path": "database/migrations/20261030-loyalty.sql",
+      "bytes": 1158,
+      "sha256": "19908b931e728b5d2fd26c84291ca75fed945bd0016229e2f368ba0a85d2e975"
+    },
+    {
+      "path": "database/migrations/20261030-order-note.sql",
+      "bytes": 145,
+      "sha256": "9baa6b8e5eb8b84fb5c1d9220a7792a61a12981ec21ef468f3a5eaf57eb00153"
+    },
+    {
+      "path": "database/migrations/20261030-org-store-membership.sql",
+      "bytes": 1508,
+      "sha256": "ca4c8ee397a0a039241d30d4aeba9d96497964a65142c0034bf1bff8c7f262e7"
+    },
+    {
+      "path": "database/migrations/20261030-payment-sync.sql",
+      "bytes": 153,
+      "sha256": "8588958cb298895fbed6cd6c01e27b84c4675dc8e07ebe3ee27eaf2079e46ae6"
+    },
+    {
+      "path": "database/migrations/20261030-procurement.sql",
+      "bytes": 1546,
+      "sha256": "bfcaf04abb65ed99be79d87071ef4dd5e6433e8f0f60f86be7bca88537b8ba8a"
+    },
+    {
+      "path": "database/migrations/20261030-product-draft.sql",
+      "bytes": 81,
+      "sha256": "ae080a7e4ebe490f40b507ffb19cbebbeb864f6af4a5426e7f9afef5bde2367e"
+    },
+    {
+      "path": "database/migrations/20261030-storefront.sql",
+      "bytes": 273,
+      "sha256": "b89dfd821edf9f1b97792da145b6d61598e7bc93beaf0236adca2285cd8ee5f9"
+    },
+    {
+      "path": "database/migrations/20261104-better-auth-organization.sql",
+      "bytes": 8046,
+      "sha256": "efde566c98d8ae66ff2c173d458ce0083959654944f4ed45f069ecd9549ff30f"
+    },
+    {
+      "path": "database/migrations/20261104-organization-adapter.sql",
+      "bytes": 865,
+      "sha256": "9f7293a5b6b8c3d9adc790f67ef84edd101f6992a6195a1603b67ba579ed78c6"
+    },
+    {
+      "path": "database/schema.ts",
+      "bytes": 22703,
+      "sha256": "5eff28021cb0b4f17154021d7aa99fa994882b77360bf48ebed564814a2811d2"
+    },
+    {
+      "path": "docs/better-auth-organization.en.md",
+      "bytes": 15441,
+      "sha256": "7ba1d7854f1fc2996947f1f6644def8a95ba8026eb80dd8588f3e4b1ec56bc46"
+    },
+    {
+      "path": "docs/better-auth-organization.vi.md",
+      "bytes": 15665,
+      "sha256": "a0c1f98d23b583a96b0217485b04ceeeebfcf876232771fd654887ddecdff2fd"
+    },
+    {
+      "path": "docs/commerce-implementation.vi.md",
+      "bytes": 12665,
+      "sha256": "392328d0897b9a2450f2f7d7efbc0d6e49fcacb21c6bd473677c2cafa88a0408"
+    },
+    {
+      "path": "docs/org-store-membership.vi.md",
+      "bytes": 9387,
+      "sha256": "ed4177a5414823b25d213edad6eb196242cf03b9e580350bb12236729371fe4b"
+    },
+    {
+      "path": "lib/auth/organization.ts",
+      "bytes": 7488,
+      "sha256": "4403f1ca994fbf3e0fa3c1c46a440c94131f7892cfa19a6d7645754b3407f30b"
+    },
+    {
+      "path": "lib/auth/verification.ts",
+      "bytes": 4516,
+      "sha256": "3a1b069d8a677e79b00519e00557007647fdf978ffd3943dcae24f8487323dd1"
+    },
+    {
+      "path": "lib/errors.ts",
+      "bytes": 242,
+      "sha256": "7a4d4ada729194967ffb163b097b630c236249c337a10355fa4060fe7cc57f6d"
+    },
+    {
+      "path": "middlewares/auth.ts",
+      "bytes": 1096,
+      "sha256": "40e13a290eef58d63f129e3c99cd7066d0b0c9a6d44c154b23eda2dd670bc287"
+    },
+    {
+      "path": "middlewares/http.ts",
+      "bytes": 1044,
+      "sha256": "68ba820fa2db2929914005e77584f234c7abc0505aeefa3ae03739021014ebe4"
+    },
+    {
+      "path": "routes/[...path].ts",
+      "bytes": 22530,
+      "sha256": "63c84403d50bec955dd0a20ba359a183211b0418f5038f22a12a34d315ae8b35"
+    },
+    {
+      "path": "routes/health/index.get.ts",
+      "bytes": 136,
+      "sha256": "64e7ab871d1b34aeb75f32a1691b7a875383a79523a936a3259c0ac1b0b3322f"
+    },
+    {
+      "path": "schemas/commerce.ts",
+      "bytes": 8467,
+      "sha256": "119b056ab4d3c4f2ddf3488c8206a5d371b1b8eaebb8468d9ebc2262f3319a6b"
+    },
+    {
+      "path": "schemas/loyalty.ts",
+      "bytes": 596,
+      "sha256": "63834dabfdeec909ad19bb3ab8b26592189585ff668d3307b1af62078932db37"
+    },
+    {
+      "path": "schemas/membership.ts",
+      "bytes": 767,
+      "sha256": "0ed097232a3591d918be963eda496659f6b41fdd6b537fceb1cebfc29b2ce124"
+    },
+    {
+      "path": "schemas/merchant-detail.ts",
+      "bytes": 861,
+      "sha256": "7092f4edeb1f8656cc0834b6a504d074f5cb9143cb9d4382f2c55d09b01135dc"
+    },
+    {
+      "path": "schemas/organization.ts",
+      "bytes": 2502,
+      "sha256": "2245b986349543c85b8c4ddcd1fcbf1144a224e9dddf01511f588bb228f6b546"
+    },
+    {
+      "path": "schemas/procurement.ts",
+      "bytes": 1460,
+      "sha256": "4d44266c6ae777c96179998d27b819340397a230af865431a535b7b4d94026b1"
+    },
+    {
+      "path": "schemas/product-draft.ts",
+      "bytes": 887,
+      "sha256": "cf6dfbec83609230e7e4ca8057e75606f5e1b8ba593b63010d7c7fb74bf106f5"
+    },
+    {
+      "path": "schemas/storefront.ts",
+      "bytes": 1952,
+      "sha256": "f2983dd4175320bd51490b067370893462f3d66933838fdc7b78b9aeab4ecbc6"
+    },
+    {
+      "path": "schemas/studio.ts",
+      "bytes": 5809,
+      "sha256": "af13a922bb13d81f0f8e7bda3a1095d87e89c5cd1b1c6ce8a559a2ad66a55db0"
+    },
+    {
+      "path": "schemas/variant-query.ts",
+      "bytes": 189,
+      "sha256": "c3064cc23bd96c069981e4efcfb22a854745090af7b62f3518e125d10cfad33a"
+    },
+    {
+      "path": "scripts/backfill-marketplace-slug.mjs",
+      "bytes": 1520,
+      "sha256": "946f1c363742479ad8c72fc81df3e22d231cd50a9d279d9fa5309f7a0560c9fa"
+    },
+    {
+      "path": "scripts/import-marketplace.mjs",
+      "bytes": 6755,
+      "sha256": "cd16766aa98de3b3de0a07f9cf3092872551789a7d4b20413aaadca7e2bbe6c2"
+    },
+    {
+      "path": "scripts/migrate.mjs",
+      "bytes": 2654,
+      "sha256": "d964f09af55b8de9fa58aef9ba4dea9df988fef7a36bd8b4b43b0b883be32ae9"
+    },
+    {
+      "path": "scripts/worker.mjs",
+      "bytes": 2986,
+      "sha256": "1e66dacfd7933028d33581bd7b09e73a7750bbb965c7ace767d42e17a1be72d4"
+    },
+    {
+      "path": "services/auth-user.ts",
+      "bytes": 1490,
+      "sha256": "e7e9b1c51148dc4000b78aa16d1898fafaac3ea319c792d37427b44556cf0c83"
+    },
+    {
+      "path": "services/cart.ts",
+      "bytes": 8914,
+      "sha256": "5baf53dd73082be0de40d6aecc3a2d59b90cdb36f968bae65b61dbaffb75d422"
+    },
+    {
+      "path": "services/catalog.ts",
+      "bytes": 9479,
+      "sha256": "d22ee787ae52b353eb191a170410da370b63648a2cdb9f920b0bdfbb3e2bf60c"
+    },
+    {
+      "path": "services/cost.ts",
+      "bytes": 961,
+      "sha256": "e17bb682181d620d490841fc161d10ac9ca42ec613e7322c99a859948a12a86a"
+    },
+    {
+      "path": "services/customer.ts",
+      "bytes": 2843,
+      "sha256": "1710da561ef8e74469dbb2df37f929f31cd5421b98e7505a0575090c9cb2e279"
+    },
+    {
+      "path": "services/fulfillment.ts",
+      "bytes": 4297,
+      "sha256": "03527c3aab093ec349e5eb5975475f39c03ab8b40a7bc1776b3da59e7e9cf9eb"
+    },
+    {
+      "path": "services/helper.ts",
+      "bytes": 8875,
+      "sha256": "484ecd3410df62c824065af3da16fc729cf9e43b8874f9b24f0f994e01eaa4ee"
+    },
+    {
+      "path": "services/inventory.ts",
+      "bytes": 4176,
+      "sha256": "142da4e4293330ce7b6aff794eec24eea109887583fa7427c695c321730a9b27"
+    },
+    {
+      "path": "services/loyalty.ts",
+      "bytes": 6294,
+      "sha256": "d8a4221133da9cee6fc81907aa835337825779720ecc0b3c645f34bff2e00714"
+    },
+    {
+      "path": "services/maintenance.ts",
+      "bytes": 2847,
+      "sha256": "80bcef374a3a88d6b19abd85a338d8d78f99fdf3471b1f2ee08ff26f9945a9b8"
+    },
+    {
+      "path": "services/merchant-detail.ts",
+      "bytes": 1107,
+      "sha256": "3014ec198c98422f705cd3c1040f113e7abccd3c5ad9ee53dc60a57c68649faa"
+    },
+    {
+      "path": "services/merchant.ts",
+      "bytes": 5321,
+      "sha256": "d111bae5c73b2116cc5bc411b39b344f8dca65f6a4eedfafa567e0f2af156bef"
+    },
+    {
+      "path": "services/order.ts",
+      "bytes": 23401,
+      "sha256": "02dfa4abb1f69c2cca8cbf5a149572ad05976ff2392cae4b6b600c08b81b404d"
+    },
+    {
+      "path": "services/organization.ts",
+      "bytes": 14533,
+      "sha256": "e512fa321bd5d96f5f8b42a12a731c6d0fc35dfae8a01769822e7485152ec9f2"
+    },
+    {
+      "path": "services/pricing.ts",
+      "bytes": 3298,
+      "sha256": "2de96671aa43576c279a36943077dd83a2d1be0556299852cb5c579c17ed9d3e"
+    },
+    {
+      "path": "services/procurement.ts",
+      "bytes": 9114,
+      "sha256": "19800e4a9fd842cd909160a6e25e3968a4e7cd7b2bb714c9b82534c592ccc748"
+    },
+    {
+      "path": "services/product-draft.ts",
+      "bytes": 4411,
+      "sha256": "174aa21ec3064ece5a46067854f1067ed15a6bbdb07cb5a581bb1fb84e9d72ae"
+    },
+    {
+      "path": "services/state.ts",
+      "bytes": 1467,
+      "sha256": "96b5e2774657aeb6b6e4a09f607d431995d766bbdf731dd5dff20cca5e1a348c"
+    },
+    {
+      "path": "services/store-membership.ts",
+      "bytes": 3100,
+      "sha256": "765bbcf3ae597ad4d16b609c8f5a5e814decedb7848ee410864f2122d3633dc7"
+    },
+    {
+      "path": "services/storefront.ts",
+      "bytes": 14532,
+      "sha256": "57e92c4a2bd9e49dfd9dffb232dd0565f0ee758f33815f3d471be4f6e935e30f"
+    },
+    {
+      "path": "services/studio.ts",
+      "bytes": 3152,
+      "sha256": "e0369ae3afe6d30e385a401eb2e504f19358db46767fc68920b5813a0cd6ea3f"
+    },
+    {
+      "path": "services/summary.ts",
+      "bytes": 1188,
+      "sha256": "c50f8620fe1bc5ed90f17bfe4615f8e128df909539c2c7efd884fac7b6704721"
+    },
+    {
+      "path": "services/user.ts",
+      "bytes": 321,
+      "sha256": "18fe010b2b375cfcc8c37d3a65a3f0465380b9825b31923275f13ceca92f2528"
+    },
+    {
+      "path": "services/variant-query.ts",
+      "bytes": 481,
+      "sha256": "ec45b2d7a4226516fb82cd1dfdf2828763ead344f33d76cf22ba1f1f6cde3f37"
+    },
+    {
+      "path": "services/workbench.ts",
+      "bytes": 1622,
+      "sha256": "b7a321f0585b67938cacb7652ff6df40bed684504e176de7d01b56bf57c26e4b"
+    },
+    {
+      "path": "tests/errors.unit.test.ts",
+      "bytes": 1365,
+      "sha256": "19b161d7683e40fdecf0e5337385995a370cfd58fc9446d7fddb14df24114779"
+    },
+    {
+      "path": "tests/http.unit.test.ts",
+      "bytes": 1124,
+      "sha256": "5a3284fab659ff0da7354c66dd2d887831d18da68460e1284372425060b3ded4"
+    },
+    {
+      "path": "tests/lifecycle.cloud.test.ts",
+      "bytes": 39074,
+      "sha256": "0d2ccc26993aa6ae3d82948933961af4c866b1b299e21d448f32552d3a1e1f1b"
+    },
+    {
+      "path": "tests/membership-api.unit.test.ts",
+      "bytes": 3399,
+      "sha256": "c5ad8a91baf51aa1df18bb343e9a5bf12f38ad9992a5227f76df5c5c4891ea35"
+    },
+    {
+      "path": "tests/membership.cloud.test.ts",
+      "bytes": 15006,
+      "sha256": "74b4af6ee8d62689f03c0cd0fe1fb17cf1fe16739f616d016b6eb7462d26de91"
+    },
+    {
+      "path": "tests/membership.unit.test.ts",
+      "bytes": 2073,
+      "sha256": "550b9c77aa0d7e13a1f4ba58c17712b6ff64299646e6e9661ce96fd7969534ae"
+    },
+    {
+      "path": "tests/organization-api.unit.test.ts",
+      "bytes": 2197,
+      "sha256": "7c4c4b7fed1d31698ab7028741947740b7b5f53cf7b8df34be8fff82872bf67c"
+    },
+    {
+      "path": "tests/organization.cloud.test.ts",
+      "bytes": 15423,
+      "sha256": "e0436c23879e11780889cc952ca91a3a458408e68c4f67837e87b61f9ba286e0"
+    },
+    {
+      "path": "tests/organization.unit.test.ts",
+      "bytes": 3898,
+      "sha256": "a756e829d835d10c6d569f4dea4a04c47fba38b485d9ce94cf48295a079ef415"
+    },
+    {
+      "path": "tests/pricing.unit.test.ts",
+      "bytes": 3267,
+      "sha256": "7600c8f03382b7bdc118f7c88c3a6683735f5b49d41c2d85cad460a789ba9e91"
+    },
+    {
+      "path": "tests/procurement.cloud.test.ts",
+      "bytes": 14569,
+      "sha256": "6b93fbdfe9a61a2c0f3d58b2eb381f0f1a5b5c47579aa2846b7cc36a0fe14fa4"
+    },
+    {
+      "path": "tests/procurement.unit.test.ts",
+      "bytes": 1377,
+      "sha256": "0679a2128c878d4d1c66383753d6768b6ade6971d83d36377f9ff98c885bb073"
+    },
+    {
+      "path": "tests/product-media.unit.test.ts",
+      "bytes": 1841,
+      "sha256": "f3c2a09f06ea113e18365676f9e007ef332fc7c65363ebd15e50a2e77703ed54"
+    },
+    {
+      "path": "tests/storefront.unit.test.ts",
+      "bytes": 2847,
+      "sha256": "ef1b3a5075fa517e7bebaa186165211ff5170f3dcafaae4ff1fc642cf6cbf059"
+    },
+    {
+      "path": "types/auth.ts",
+      "bytes": 306,
+      "sha256": "b2ef065d3548596645918c19ebe1c6dab8bd5b436e1e9aad7506e598866c7699"
+    },
+    {
+      "path": "utils/controller.ts",
+      "bytes": 613,
+      "sha256": "0054bfd2778d818c0a746baa11a343e48332154513c82c43f1aa99fc15b4bfd4"
+    },
+    {
+      "path": "utils/environment.ts",
+      "bytes": 769,
+      "sha256": "77319239c25b0fe48cb42d41638ed7dbfe676da486f06e184048b326305c4100"
+    },
+    {
+      "path": "utils/formatter.ts",
+      "bytes": 1337,
+      "sha256": "f1f58af4478a81f25195f7e2fb199e90da78e7a951c0b80f4fd7a03238149145"
+    },
+    {
+      "path": "utils/pricing.ts",
+      "bytes": 2810,
+      "sha256": "658f0accca10d8f7254fbabe1a2395d1d8cd2c059ff5dde3382cdb24013da882"
+    },
+    {
+      "path": "utils/storefront.ts",
+      "bytes": 1569,
+      "sha256": "3cccf9d45b6764a57d7713276efe90ea107c35e661e550bf3f9ce1af798680d3"
+    },
+    {
+      "path": "package.json",
+      "bytes": 1364,
+      "sha256": "7aa7648756abc49d6b732d241744088ea06e3352d94146fedff27ca17b9e0e97"
+    },
+    {
+      "path": "nitro.config.ts",
+      "bytes": 464,
+      "sha256": "79b44216c26e5abe7a96d8acbecb2b7f211b1a03f08ab1daf1eefc960ae97a29"
+    },
+    {
+      "path": "drizzle.config.ts",
+      "bytes": 292,
+      "sha256": "c3afc2b97f166c616e2c306c38d64ed5d87c054beca30e60a0eacf83117e620b"
+    },
+    {
+      "path": "tsconfig.json",
+      "bytes": 737,
+      "sha256": "7f64f8d17acfec2b3e5d7a3e5b6bd7b56ec0f06ca51701d2aa67fcf295c5d258"
+    },
+    {
+      "path": "vitest.config.ts",
+      "bytes": 482,
+      "sha256": "b56daf27b852937d56cbf14f9c33754830f164ed66b66fd191dd4539e14e3cf4"
+    },
+    {
+      "path": "vitest.cloud.config.ts",
+      "bytes": 534,
+      "sha256": "493074944ef78ac1a57cc40ec5c3d1f8618b40031101d8b6fec32b58bc1c664e"
+    },
+    {
+      "path": "README.md",
+      "bytes": 16021,
+      "sha256": "d883874bb3691508eda93e04f07b0db3928db22fd7fbc5e49b63471238e8f89b"
+    },
+    {
+      "path": ".env.example",
+      "bytes": 335,
+      "sha256": "762a4940c6fb4194e28594afb0e249b4d530ac9f00b5bcc4c26009d7107fdd7c"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "paths": { "@/*": ["./*"] },
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "noEmit": true
+  },
+  "include": [
+    "plugins/**/*.ts",
+    "tasks/**/*.ts",
+    "app/**/*.ts",
+    "controllers/**/*.ts",
+    "database/**/*.ts",
+    "lib/**/*.ts",
+    "middlewares/**/*.ts",
+    "routes/**/*.ts",
+    "schemas/**/*.ts",
+    "models/**/*.ts",
+    "services/**/*.ts",
+    "utils/**/*.ts",
+    "types/**/*.ts",
+    "nitro.config.ts",
+    "drizzle.config.ts"
+  ],
+  "exclude": ["node_modules", ".nitro", ".output", "server", "tests", "legacy"]
+}
