@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { rawRows, rawMerchantCommand } from "@/models/index"
 import { fail } from "@/lib/errors"
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 import type { taxInput, promotionInput, pageInput } from "@/schemas/commerce";
 import type { z } from "@gorth-com/structure/cores/zod";
 export async function editTax(

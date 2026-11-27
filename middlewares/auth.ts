@@ -1,14 +1,14 @@
-import type { ApiEnv } from "@/types/auth";
+import type { Binding, Event } from "@/utils/interface";
 import type { MiddlewareHandler } from "hono";
-import type { ApiContext } from "@/types/auth";
+
 import {
   verifyCommerceRequest,
   authenticationFailure,
 } from "@/lib/auth/verification";
 import { getServiceUser } from "@/services/auth-user";
 import { getCommerceAuthorization } from "@/services/sso-access";
-export function requireAuth(access: "read" | "write" = "read"): MiddlewareHandler<ApiEnv> {
-  return createHonoRequestGuard<NonNullable<ApiContext["var"]["actor"]>
+export function requireAuth(access: "read" | "write" = "read"): MiddlewareHandler<Binding> {
+  return createHonoRequestGuard<NonNullable<Event["var"]["actor"]>
   >({
     async verify(request) {
       const v = await verifyCommerceRequest(request, access);
@@ -26,7 +26,7 @@ export function requireAuth(access: "read" | "write" = "read"): MiddlewareHandle
     },
   });
 }
-export function requireMachine(scope: string): MiddlewareHandler<ApiEnv> {
+export function requireMachine(scope: string): MiddlewareHandler<Binding> {
   return createHonoRequestGuard<Awaited<ReturnType<typeof verifyCommerceRequest>>
   >({
     verify: (request) => verifyCommerceRequest(request, "write", scope),
@@ -40,8 +40,8 @@ export function requireMachine(scope: string): MiddlewareHandler<ApiEnv> {
 function createHonoRequestGuard<Auth>(options: {
   verify: (request: Request) => Promise<Auth>
   failure: (error: unknown) => Response
-  assign: (context: ApiContext, identity: Auth) => void
-}): MiddlewareHandler<ApiEnv> {
+  assign: (context: Event, identity: Auth) => void
+}): MiddlewareHandler<Binding> {
   return async (context, next) => {
     let identity: Auth
     try {

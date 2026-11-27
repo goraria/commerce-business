@@ -1,9 +1,9 @@
-import type { ApiContext } from "@/types/auth";
+import type { Event } from "@/utils/interface";
 import * as pricingServices from "@/services/pricing";
 import { actor, param, page, body } from "@/utils/controller";
 import { formatRows, formatPage } from "@/utils/formatter";
 import { taxInput, promotionInput } from "@/schemas/commerce";
-export async function actEditTax(e: ApiContext) {
+export async function actEditTax(e: Event) {
   return e.json(
     {
       data: formatRows(
@@ -18,7 +18,7 @@ export async function actEditTax(e: ApiContext) {
     { status: 200 },
   );
 }
-export async function actEditPromotion(e: ApiContext) {
+export async function actEditPromotion(e: Event) {
   return e.json(
     {
       data: formatRows(
@@ -33,7 +33,7 @@ export async function actEditPromotion(e: ApiContext) {
     { status: 200 },
   );
 }
-export async function actCreateTax(e: ApiContext) {
+export async function actCreateTax(e: Event) {
   const result = await pricingServices.createTax(
     actor(e),
     param(e, "merchantId"),
@@ -41,7 +41,7 @@ export async function actCreateTax(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actListTax(e: ApiContext) {
+export async function actListTax(e: Event) {
   const result = await pricingServices.listTax(
     actor(e),
     param(e, "merchantId"),
@@ -49,7 +49,7 @@ export async function actListTax(e: ApiContext) {
   );
   return e.json(formatPage(result, page(e)), { status: 200 });
 }
-export async function actCreatePromotion(e: ApiContext) {
+export async function actCreatePromotion(e: Event) {
   const result = await pricingServices.createPromotion(
     actor(e),
     param(e, "merchantId"),
@@ -57,7 +57,7 @@ export async function actCreatePromotion(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actListPromotion(e: ApiContext) {
+export async function actListPromotion(e: Event) {
   const result = await pricingServices.listPromotion(
     actor(e),
     param(e, "merchantId"),

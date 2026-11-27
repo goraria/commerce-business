@@ -1,18 +1,19 @@
 import type { Context } from "hono";
+import type { Application } from "@/utils/constant";
 import type { CommerceGrant } from "@/schemas/authorization";
 export interface Actor {
   id: string;
   subject: string;
-  application: "marketplace" | "restaurant";
+  application: Application;
   grants?: readonly CommerceGrant[];
 }
-export interface AppContext {
+export interface Session {
   actor: Actor;
   machine: string;
 }
 
-export interface ApiEnv {
-  Variables: Partial<AppContext>
+export interface Binding {
+  Variables: Partial<Session>
 }
 
-export type ApiContext = Context<ApiEnv>;
+export type Event = Context<Binding>;

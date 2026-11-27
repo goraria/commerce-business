@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { rawRows, rawMerchantCommand, rawCatalogQuery } from "@/models/index"
-import { type Actor } from "@/types/auth"
+import { type Actor } from "@/utils/interface"
 import { type attributeInput, type pageInput } from "@/schemas/commerce"
 import { type z } from "@gorth-com/structure/cores/zod"
 

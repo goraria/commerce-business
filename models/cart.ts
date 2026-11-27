@@ -7,7 +7,7 @@ import { rawRequireActiveStoreProfileByIdAndMerchantId } from "@/models/store-pr
 import { rawRequireMerchantProfileById } from "@/models/merchant-profile"
 import { rawRequireVariantByIdAndMerchantId } from "@/models/variant"
 import { optionPrice, calculatePrice } from "@/utils/pricing";
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 import type { cartInput, cartItemInput, quoteInput } from "@/schemas/commerce";
 import type { z } from "@gorth-com/structure/cores/zod";
 export async function rawCheckCart(

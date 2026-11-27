@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm"
 import { type Executor } from "@/database"
 import { fail } from "@/lib/errors"
 import { rawRows, rawMerchantCommand } from "@/models/index"
-import { type Actor } from "@/types/auth"
+import { type Actor } from "@/utils/interface"
 import { type variantInput, type variantEditInput } from "@/schemas/commerce"
 import { type z } from "@gorth-com/structure/cores/zod"
 

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { type Executor, database } from "@/database"
-import { type Actor } from "@/types/auth"
+import { type Actor } from "@/utils/interface"
 import { rawRows } from "@/models/index"
 import { fail } from "@/lib/errors"
 import { type customerInput, type addressInput } from "@/schemas/commerce"

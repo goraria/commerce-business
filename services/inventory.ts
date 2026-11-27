@@ -4,7 +4,7 @@ import { fail } from "@/lib/errors"
 import { rawRequireActiveStoreProfileByIdAndMerchantId } from "@/models/store-profile"
 import { rawRequireVariantByIdAndMerchantId } from "@/models/variant"
 import { rawEmit } from "@/models/outbox"
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 import type {
   warehouseInput,
   stockInput,

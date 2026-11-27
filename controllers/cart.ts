@@ -1,4 +1,4 @@
-import type { ApiContext } from "@/types/auth";
+import type { Event } from "@/utils/interface";
 import * as cartServices from "@/models/cart";
 import { actor, param, page, body } from "@/utils/controller";
 import { formatRows, formatPage } from "@/utils/formatter";
@@ -8,7 +8,7 @@ import {
   cartRemoveInput,
   quoteInput,
 } from "@/schemas/commerce";
-export async function actUpdateCartItem(e: ApiContext) {
+export async function actUpdateCartItem(e: Event) {
   return e.json(
     {
       data: formatRows(
@@ -23,7 +23,7 @@ export async function actUpdateCartItem(e: ApiContext) {
     { status: 200 },
   );
 }
-export async function actCreateCart(e: ApiContext) {
+export async function actCreateCart(e: Event) {
   const result = await cartServices.rawCreateCart(
     actor(e),
     param(e, "merchantId"),
@@ -31,11 +31,11 @@ export async function actCreateCart(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actGetCart(e: ApiContext) {
+export async function actGetCart(e: Event) {
   const result = await cartServices.rawGetCart(actor(e), param(e));
   return e.json({ data: formatRows(result) }, { status: 200 });
 }
-export async function actSetCartItem(e: ApiContext) {
+export async function actSetCartItem(e: Event) {
   const result = await cartServices.rawSetCartItem(
     actor(e),
     param(e),
@@ -43,7 +43,7 @@ export async function actSetCartItem(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actRemoveCartItem(e: ApiContext) {
+export async function actRemoveCartItem(e: Event) {
   const result = await cartServices.rawRemoveCartItem(
     actor(e),
     param(e),
@@ -52,7 +52,7 @@ export async function actRemoveCartItem(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 200 });
 }
-export async function actQuoteCart(e: ApiContext) {
+export async function actQuoteCart(e: Event) {
   const result = await cartServices.rawQuoteCart(
     actor(e),
     quoteInput.parse(await body(e)),

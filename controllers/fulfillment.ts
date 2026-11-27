@@ -1,9 +1,9 @@
-import type { ApiContext } from "@/types/auth";
+import type { Event } from "@/utils/interface";
 import * as fulfillmentServices from "@/models/fulfillment";
 import { actor, param, page, body } from "@/utils/controller";
 import { formatRows, formatPage } from "@/utils/formatter";
 import { fulfillmentInput, trackingInput } from "@/schemas/commerce";
-export async function actCreateFulfillment(e: ApiContext) {
+export async function actCreateFulfillment(e: Event) {
   const result = await fulfillmentServices.rawCreateFulfillment(
     actor(e),
     param(e),
@@ -11,7 +11,7 @@ export async function actCreateFulfillment(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actUpdateTracking(e: ApiContext) {
+export async function actUpdateTracking(e: Event) {
   const result = await fulfillmentServices.rawUpdateTracking(
     actor(e),
     param(e),

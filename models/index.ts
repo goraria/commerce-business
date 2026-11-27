@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm"
 import { database, type Executor, type Transaction } from "@/database"
 import { fail } from "@/lib/errors"
-import { type Actor } from "@/types/auth"
+import { type Actor } from "@/utils/interface"
 import { createHash } from "node:crypto"
 import { permitted, permissionActions, assertExternalPermission } from "@/lib/auth/authorization"
 import { rawRequireMerchantProfileById } from "@/models/merchant-profile"

@@ -1,9 +1,9 @@
-import type { ApiContext } from "@/types/auth";
+import type { Event } from "@/utils/interface";
 import { setState as setStateServices } from "@/services/state";
 import { actor, param, body } from "@/utils/controller";
 import { stateInput, stateResourceInput } from "@/schemas/commerce";
 import { formatRows } from "@/utils/formatter";
-export async function actSetState(e: ApiContext) {
+export async function actSetState(e: Event) {
   return e.json(
     {
       data: formatRows(

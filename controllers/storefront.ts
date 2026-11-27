@@ -5,12 +5,12 @@ import {
   publicStoreIds,
   storefrontQuote,
 } from "@/schemas/storefront";
-import type { ApiContext } from "@/types/auth";
+import type { Event } from "@/utils/interface";
 import * as services from "@/services/storefront";
 import * as customer from "@/models/customer";
 import * as order from "@/models/order";
-const id = (e: ApiContext) => uuid.parse(e.req.param("id"));
-const slug = (e: ApiContext) =>
+const id = (e: Event) => uuid.parse(e.req.param("id"));
+const slug = (e: Event) =>
   z
     .string()
     .regex(/^[a-z0-9-]{1,180}$/)
@@ -18,7 +18,7 @@ const slug = (e: ApiContext) =>
 const getQueryValues = (request: Request) =>
   Object.fromEntries(new URL(request.url).searchParams);
 const data = (value: unknown) => Response.json({ data: value });
-export async function actCatalog(e: ApiContext) {
+export async function actCatalog(e: Event) {
   return data({
     categories: await services.rawListCategory(
       businessKind.parse(getQueryValues(e.req.raw).business),
@@ -26,14 +26,14 @@ export async function actCatalog(e: ApiContext) {
     featured: (await services.rawListProduct(getQueryValues(e.req.raw))).data,
   });
 }
-export async function actCategory(e: ApiContext) {
+export async function actCategory(e: Event) {
   return data(
     await services.rawListCategory(
       businessKind.parse(getQueryValues(e.req.raw).business),
     ),
   );
 }
-export async function actCategoryDetail(e: ApiContext) {
+export async function actCategoryDetail(e: Event) {
   const key = slug(e);
   const business = businessKind.parse(getQueryValues(e.req.raw).business);
   const c = (await services.rawListCategory(business)).find((x) => x.id === key);
@@ -47,10 +47,10 @@ export async function actCategoryDetail(e: ApiContext) {
       : null,
   );
 }
-export async function actProduct(e: ApiContext) {
+export async function actProduct(e: Event) {
   return e.json(await services.rawListProduct(getQueryValues(e.req.raw)));
 }
-export async function actProductDetail(e: ApiContext) {
+export async function actProductDetail(e: Event) {
   return data(
     await services.rawGetProduct(
       slug(e),
@@ -58,7 +58,7 @@ export async function actProductDetail(e: ApiContext) {
     ),
   );
 }
-export async function actStore(e: ApiContext) {
+export async function actStore(e: Event) {
   return data(
     await services.rawListStore(
       businessKind.parse(getQueryValues(e.req.raw).business),
@@ -66,7 +66,7 @@ export async function actStore(e: ApiContext) {
     ),
   );
 }
-export async function actStoreDetail(e: ApiContext) {
+export async function actStoreDetail(e: Event) {
   return data(
     await services.rawGetStore(
       slug(e),
@@ -74,26 +74,26 @@ export async function actStoreDetail(e: ApiContext) {
     ),
   );
 }
-export async function actGetCart(e: ApiContext) {
+export async function actGetCart(e: Event) {
   return data(await services.rawGetCart(e.get("actor")!));
 }
-export async function actAddItem(e: ApiContext) {
+export async function actAddItem(e: Event) {
   return data(await services.rawAddItem(e.get("actor")!, await e.req.json()));
 }
-export async function actUpdateItem(e: ApiContext) {
+export async function actUpdateItem(e: Event) {
   const p = z
     .object({ quantity: z.number().int().min(1).max(99) })
     .strict()
     .parse(await e.req.json());
   return data(await services.rawMutateItem(e.get("actor")!, id(e), p.quantity));
 }
-export async function actRemoveItem(e: ApiContext) {
+export async function actRemoveItem(e: Event) {
   return data(await services.rawMutateItem(e.get("actor")!, id(e)));
 }
-export async function actListAddress(e: ApiContext) {
+export async function actListAddress(e: Event) {
   return data(await services.rawListAddress(e.get("actor")!));
 }
-export async function actSaveAddress(e: ApiContext) {
+export async function actSaveAddress(e: Event) {
   return data(
     await services.rawSaveAddress(
       e.get("actor")!,
@@ -102,19 +102,19 @@ export async function actSaveAddress(e: ApiContext) {
     ),
   );
 }
-export async function actDeleteAddress(e: ApiContext) {
+export async function actDeleteAddress(e: Event) {
   return data(await customer.rawDeleteAddress(e.get("actor")!, id(e)));
 }
-export async function actQuote(e: ApiContext) {
+export async function actQuote(e: Event) {
   const p = storefrontQuote.parse(await e.req.json());
   return data(
     await services.rawQuote(e.get("actor")!, p.shippingAddressId, p.delivery),
   );
 }
-export async function actCheckout(e: ApiContext) {
+export async function actCheckout(e: Event) {
   return data(await services.rawCheckout(e.get("actor")!, await e.req.json()));
 }
-export async function actListOrder(e: ApiContext) {
+export async function actListOrder(e: Event) {
   return e.json(
     await services.rawListOrder(
       e.get("actor")!,
@@ -122,10 +122,10 @@ export async function actListOrder(e: ApiContext) {
     ),
   );
 }
-export async function actGetOrder(e: ApiContext) {
+export async function actGetOrder(e: Event) {
   return data(await services.rawGetOrder(e.get("actor")!, id(e)));
 }
-export async function actCancelOrder(e: ApiContext) {
+export async function actCancelOrder(e: Event) {
   const p = z
     .object({
       version: z.number().int().positive(),

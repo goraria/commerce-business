@@ -9,7 +9,7 @@ import { getMerchantDetail } from "@/services/merchant-detail";
 import { createWarehouse, listWarehouse } from "@/services/inventory";
 import { storeInput, pageInput } from "@/schemas/commerce";
 import { rawRows } from "@/models/index"
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 const org = crypto.randomUUID(),
   retail = crypto.randomUUID(),
   restaurant = crypto.randomUUID(),

@@ -3,7 +3,7 @@ import { type Executor, database } from "@/database"
 import { fail } from "@/lib/errors"
 import { rawRows, rawMerchantCommand, rawMerchantQuery, rawCheckStorePermission, rawScopedMerchantPredicate, rawStorePermissionPredicate } from "@/models/index"
 import { assertExternalPermission, permitted } from "@/lib/auth/authorization"
-import { type Actor } from "@/types/auth"
+import { type Actor } from "@/utils/interface"
 import { type z } from "@gorth-com/structure/cores/zod"
 import { type merchantInput, type storeInput, type scopedPageInput } from "@/schemas/commerce"
 

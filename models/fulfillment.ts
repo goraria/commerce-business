@@ -5,7 +5,7 @@ import { fail } from "@/lib/errors"
 import { rawRequireOrderById } from "@/models/order"
 import { rawEmit } from "@/models/outbox"
 import { rawStatusEvent } from "@/models/status-event"
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 import type { fulfillmentInput, trackingInput } from "@/schemas/commerce";
 import type { z } from "@gorth-com/structure/cores/zod";
 export async function rawCreateFulfillment(

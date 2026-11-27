@@ -1,8 +1,8 @@
-import type { ApiContext } from "@/types/auth";
+import type { Event } from "@/utils/interface";
 import { actor, param, body } from "@/utils/controller";
 import { productDraftInput } from "@/schemas/product-draft";
 import { rawCreateProductDraft as createProductDraftServices } from "@/models/product"
-export async function actCreateProductDraft(e: ApiContext) {
+export async function actCreateProductDraft(e: Event) {
   return e.json(
     {
       data: await createProductDraftServices(

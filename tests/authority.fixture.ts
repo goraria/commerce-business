@@ -2,7 +2,7 @@
 // scenarios use this adapter to supply external IDs and simulate upstream grants.
 import * as actual from "@/models/merchant-profile";
 import * as originalSchemas from "@/schemas/commerce";
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 const people = new Map<string, Actor>(),
   orgs = new Map<string, string>(),
   stores = new Map<string, string>();

@@ -3,7 +3,7 @@ import { database } from "@/database"
 import { rawRequireMerchantProfileById } from "@/models/merchant-profile"
 import { rawRows, rawMerchantCommand } from "@/models/index"
 import { fail } from "@/lib/errors"
-import { type Actor } from "@/types/auth"
+import { type Actor } from "@/utils/interface"
 import { type categoryInput, type pageInput } from "@/schemas/commerce"
 import { type z } from "@gorth-com/structure/cores/zod"
 

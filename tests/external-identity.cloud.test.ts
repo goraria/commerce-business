@@ -6,7 +6,7 @@ import * as inventory from "@/services/inventory";
 import { setState } from "@/services/state";
 import { rawCheckStorePermission, rawRows } from "@/models/index"
 import { storeInput, pageInput } from "@/schemas/commerce";
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 const org = crypto.randomUUID(),
   teamA = crypto.randomUUID(),
   teamB = crypto.randomUUID();

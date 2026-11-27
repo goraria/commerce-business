@@ -65,7 +65,7 @@ import { setState } from "@/services/state";
 
 import { router as app } from "@/app/server";
 import { verifyCommerceRequest } from "@/lib/auth/verification";
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 const actors: Actor[] = Array.from({ length: 4 }, (_, i) => {
   const id = crypto.randomUUID();
   return {

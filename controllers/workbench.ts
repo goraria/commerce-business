@@ -1,8 +1,8 @@
 import { uuid, scopedPageInput } from "@/schemas/commerce";
 import { merchantDetailResource } from "@/schemas/merchant-detail";
 import { listWorkbench as listWorkbenchServices } from "@/services/workbench";
-import type { ApiContext } from "@/types/auth";
-export async function actListWorkbench(e: ApiContext) {
+import type { Event } from "@/utils/interface";
+export async function actListWorkbench(e: Event) {
   return e.json(
     await listWorkbenchServices(
       e.get("actor")!,

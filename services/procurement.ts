@@ -4,7 +4,7 @@ import { rawRequireMerchantProfileById } from "@/models/merchant-profile"
 import { rawRequireVariantByIdAndMerchantId } from "@/models/variant"
 import { fail } from "@/lib/errors"
 import { rawEmit } from "@/models/outbox"
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 import type { z } from "@gorth-com/structure/cores/zod";
 import type { scopedPageInput } from "@/schemas/commerce";
 import type {

@@ -7,7 +7,7 @@ import {
   type studioQuery,
 } from "@/schemas/studio";
 import type { z } from "@gorth-com/structure/cores/zod";
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 import { majorAmount } from "@/utils/storefront";
 export async function listStudioResource(
   a: Actor,

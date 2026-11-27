@@ -1,9 +1,9 @@
-import type { ApiContext } from "@/types/auth";
+import type { Event } from "@/utils/interface";
 import * as inventoryServices from "@/services/inventory";
 import { actor, param, scopedPage, body } from "@/utils/controller";
 import { formatRows, formatPage } from "@/utils/formatter";
 import { warehouseInput, stockInput } from "@/schemas/commerce";
-export async function actCreateWarehouse(e: ApiContext) {
+export async function actCreateWarehouse(e: Event) {
   const result = await inventoryServices.createWarehouse(
     actor(e),
     param(e, "merchantId"),
@@ -11,7 +11,7 @@ export async function actCreateWarehouse(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actListWarehouse(e: ApiContext) {
+export async function actListWarehouse(e: Event) {
   const result = await inventoryServices.listWarehouse(
     actor(e),
     param(e, "merchantId"),
@@ -19,7 +19,7 @@ export async function actListWarehouse(e: ApiContext) {
   );
   return e.json(formatPage(result, scopedPage(e)), { status: 200 });
 }
-export async function actAdjustStock(e: ApiContext) {
+export async function actAdjustStock(e: Event) {
   const result = await inventoryServices.adjustStock(
     actor(e),
     param(e, "merchantId"),
@@ -27,7 +27,7 @@ export async function actAdjustStock(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 200 });
 }
-export async function actListInventory(e: ApiContext) {
+export async function actListInventory(e: Event) {
   const result = await inventoryServices.listInventory(
     actor(e),
     param(e, "merchantId"),
@@ -35,7 +35,7 @@ export async function actListInventory(e: ApiContext) {
   );
   return e.json(formatPage(result, scopedPage(e)), { status: 200 });
 }
-export async function actListMovement(e: ApiContext) {
+export async function actListMovement(e: Event) {
   const result = await inventoryServices.listMovement(
     actor(e),
     param(e, "merchantId"),

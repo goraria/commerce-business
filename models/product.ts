@@ -5,7 +5,7 @@ import { rawRows, rawMerchantCommand, rawCatalogQuery, rawCheckMerchantPermissio
 import { fail } from "@/lib/errors"
 import { rawEmit } from "@/models/outbox"
 import { rawRequireActiveStoreProfileByIdAndMerchantId } from "@/models/store-profile"
-import { type Actor } from "@/types/auth"
+import { type Actor } from "@/utils/interface"
 import { type productInput, type productEditInput, type pageInput } from "@/schemas/commerce"
 import { type z } from "@gorth-com/structure/cores/zod"
 import { type productDraftInput } from "@/schemas/product-draft"

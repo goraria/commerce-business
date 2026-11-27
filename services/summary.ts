@@ -1,7 +1,7 @@
 import {sql} from "drizzle-orm";
 import { rawRows, rawMerchantCommand } from "@/models/index"
 import { rawRequireMerchantProfileById } from "@/models/merchant-profile"
-import type {Actor} from "@/types/auth";
+import type {Actor} from "@/utils/interface";
 export async function getMerchantSummary(a:Actor,m:string){
 return rawMerchantCommand(a,m,["finance"],async tx=>{
  const merchant=await rawRequireMerchantProfileById(m,tx);

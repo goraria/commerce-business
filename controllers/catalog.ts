@@ -1,4 +1,4 @@
-import type { ApiContext } from "@/types/auth";
+import type { Event } from "@/utils/interface";
 import { rawEditCategory, rawCreateCategory, rawListCategory } from "@/models/category"
 import { rawCreateAttribute, rawListAttribute } from "@/models/attribute"
 import { rawCreateProduct, rawEditProduct, rawListProduct, rawGetProduct, rawListStudioProductManagement } from "@/models/product"
@@ -13,7 +13,7 @@ import {
   variantInput,
   variantEditInput,
 } from "@/schemas/commerce";
-export async function actEditCategory(e: ApiContext) {
+export async function actEditCategory(e: Event) {
   return e.json(
     {
       data: formatRows(
@@ -28,7 +28,7 @@ export async function actEditCategory(e: ApiContext) {
     { status: 200 },
   );
 }
-export async function actCreateCategory(e: ApiContext) {
+export async function actCreateCategory(e: Event) {
   const result = await rawCreateCategory(
     actor(e),
     param(e, "merchantId"),
@@ -36,7 +36,7 @@ export async function actCreateCategory(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actListCategory(e: ApiContext) {
+export async function actListCategory(e: Event) {
   const result = await rawListCategory(
     actor(e),
     param(e, "merchantId"),
@@ -44,7 +44,7 @@ export async function actListCategory(e: ApiContext) {
   );
   return e.json(formatPage(result, page(e)), { status: 200 });
 }
-export async function actCreateAttribute(e: ApiContext) {
+export async function actCreateAttribute(e: Event) {
   const result = await rawCreateAttribute(
     actor(e),
     param(e, "merchantId"),
@@ -52,7 +52,7 @@ export async function actCreateAttribute(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actListAttribute(e: ApiContext) {
+export async function actListAttribute(e: Event) {
   const result = await rawListAttribute(
     actor(e),
     param(e, "merchantId"),
@@ -60,7 +60,7 @@ export async function actListAttribute(e: ApiContext) {
   );
   return e.json(formatPage(result, page(e)), { status: 200 });
 }
-export async function actCreateProduct(e: ApiContext) {
+export async function actCreateProduct(e: Event) {
   const result = await rawCreateProduct(
     actor(e),
     param(e, "merchantId"),
@@ -68,7 +68,7 @@ export async function actCreateProduct(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actEditProduct(e: ApiContext) {
+export async function actEditProduct(e: Event) {
   const result = await rawEditProduct(
     actor(e),
     param(e, "merchantId"),
@@ -78,7 +78,7 @@ export async function actEditProduct(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 200 });
 }
-export async function actListProduct(e: ApiContext) {
+export async function actListProduct(e: Event) {
   const result = await rawListProduct(
     actor(e),
     param(e, "merchantId"),
@@ -86,7 +86,7 @@ export async function actListProduct(e: ApiContext) {
   );
   return e.json(formatPage(result, page(e)), { status: 200 });
 }
-export async function actGetProduct(e: ApiContext) {
+export async function actGetProduct(e: Event) {
   const result = await rawGetProduct(
     actor(e),
     param(e, "merchantId"),
@@ -94,7 +94,7 @@ export async function actGetProduct(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 200 });
 }
-export async function actListStudioProduct(e: ApiContext) {
+export async function actListStudioProduct(e: Event) {
   const result = await rawListStudioProductManagement(
     actor(e),
     param(e, "merchantId"),
@@ -102,7 +102,7 @@ export async function actListStudioProduct(e: ApiContext) {
   );
   return e.json(formatPage(result, page(e)), { status: 200 });
 }
-export async function actCreateVariant(e: ApiContext) {
+export async function actCreateVariant(e: Event) {
   const result = await rawCreateVariant(
     actor(e),
     param(e, "merchantId"),
@@ -110,7 +110,7 @@ export async function actCreateVariant(e: ApiContext) {
   );
   return e.json({ data: formatRows(result) }, { status: 201 });
 }
-export async function actEditVariant(e: ApiContext) {
+export async function actEditVariant(e: Event) {
   const result = await rawEditVariant(
     actor(e),
     param(e, "merchantId"),

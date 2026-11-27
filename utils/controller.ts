@@ -1,21 +1,21 @@
-import type { ApiContext, Actor } from "@/types/auth";
+import type { Event, Actor } from "@/utils/interface";
 import { uuid, pageInput, scopedPageInput } from "@/schemas/commerce";
 import { fail } from "@/lib/errors";
-export function actor(e: ApiContext): Actor {
+export function actor(e: Event): Actor {
   const actor = e.get("actor");
   if (!actor) fail(401, "unauthorized");
   return actor;
 }
-export function param(e: ApiContext, name = "id") {
+export function param(e: Event, name = "id") {
   return uuid.parse(e.req.param(name));
 }
-export function page(e: ApiContext) {
+export function page(e: Event) {
   return pageInput.parse(Object.fromEntries(new URL(e.req.url).searchParams));
 }
-export function scopedPage(e: ApiContext) {
+export function scopedPage(e: Event) {
   return scopedPageInput.parse(Object.fromEntries(new URL(e.req.url).searchParams));
 }
-export async function body(e: ApiContext) {
+export async function body(e: Event) {
   try {
     return await e.req.json();
   } catch {

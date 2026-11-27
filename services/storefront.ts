@@ -19,7 +19,7 @@ import {
 } from "@/schemas/storefront";
 import { quoteInput, checkoutInput, addressInput } from "@/schemas/commerce";
 import { optionPrice } from "@/utils/pricing";
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 export async function rawListCategory(business?:"retail"|"restaurant") {
   return rawRows(
     sql`SELECT DISTINCT ON(c.slug) c.slug AS id,NULL AS "parentId",c.slug AS code,c.name,c.slug,NULL AS description,NULL AS "iconMediaId",0 AS level,true AS "isLeaf" FROM commerce.category c JOIN commerce.merchant_profile m ON m.id=c.merchant_id WHERE c.active AND m.status='active' ${business?sql`AND EXISTS(SELECT 1 FROM commerce.store_profile bs WHERE bs.merchant_id=m.id AND bs.active AND bs.business_kind=${business})`:sql``} ORDER BY c.slug,c.merchant_id LIMIT 100`,

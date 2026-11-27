@@ -21,7 +21,7 @@ import * as cart from "@/models/cart";
 import * as order from "@/models/order";
 
 import * as p from "@/schemas/procurement";
-import type {Actor} from "@/types/auth";
+import type {Actor} from "@/utils/interface";
 const owner:Actor={id:crypto.randomUUID(),subject:"procurement-cloud-"+crypto.randomUUID(),application:"restaurant"};
 const viewer:Actor={id:crypto.randomUUID(),subject:"procurement-cloud-"+crypto.randomUUID(),application:"restaurant"};
 const outsider:Actor={id:crypto.randomUUID(),subject:"procurement-cloud-"+crypto.randomUUID(),application:"marketplace"};

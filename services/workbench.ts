@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { rawCatalogQuery, rawRows, rawStorePermissionPredicate } from "@/models/index"
 import { merchantDetailSelections } from "@/schemas/merchant-detail";
-import type { Actor } from "@/types/auth";
+import type { Actor } from "@/utils/interface";
 import type { z } from "@gorth-com/structure/cores/zod";
 import type { scopedPageInput } from "@/schemas/commerce";
 import type { merchantDetailResource } from "@/schemas/merchant-detail";
