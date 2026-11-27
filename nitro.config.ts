@@ -19,7 +19,8 @@ export default defineConfig({
   errorHandler: "./app/error.ts",
   devServer: { port: Number(port) || 5059, hostname: "0.0.0.0" },
   experimental: { tasks: true },
-  scheduledTasks: {"* * * * *":"background:maintenance"},
+  // Vercel Hobby supports daily cron schedules.
+  scheduledTasks: { "0 0 * * *": "background:maintenance" },
   vercel: {
     entryFormat: "web",
     functions: { runtime: "nodejs24.x", maxDuration: 300 },
