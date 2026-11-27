@@ -1,7 +1,23 @@
 import { H3 } from "nitro/h3";
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import http from "@/middlewares/http";
 import errorHandler from "@/app/error";
+
+const increment = vi.hoisted(() => vi.fn(async () => ({
+  totalHits: 1,
+  resetTime: new Date(Date.now() + 60_000),
+})));
+vi.mock("@/models/rate-limit", () => ({ rateLimitStore: { increment } }));
+
+it("enforces the quota and leaves health checks available", async () => {
+  const app = new H3({ onError: errorHandler, silent: true });
+  app.use(http);
+  app.get("/health", () => "ok");
+  app.get("/commerce", () => "accepted");
+  increment.mockResolvedValueOnce({ totalHits: 101, resetTime: new Date(Date.now() + 60_000) });
+  expect((await app.request("/health")).status).toBe(200);
+  expect((await app.request("/commerce")).status).toBe(429);
+});
 it("preserves original JSON bytes after enforcing the body limit", async () => {
   const app = new H3({ onError: errorHandler, silent: true });
   app.use(http);

@@ -16,6 +16,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 const c = pgSchema("commerce");
+export const rateLimit = c.table("rate_limit", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
 export const importReceipts=c.table('import_receipt',{sourceHash:text('source_hash').primaryKey(),summary:jsonb('summary').notNull(),createdAt:timestamp('created_at',{withTimezone:true}).notNull().defaultNow()});
 const id = () => uuid("id").primaryKey().defaultRandom();
 const created = () =>
