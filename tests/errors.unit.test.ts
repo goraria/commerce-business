@@ -4,11 +4,12 @@ import { z } from "@gorth-com/structure/cores/zod";
 import errorHandler from "@/app/error";
 import { authenticationFailure } from "@/lib/auth/verification";
 import { CommerceError } from "@/lib/errors";
-it("maps native OAuth APIError status codes without treating invalid credentials as an outage", () => {
-  expect(authenticationFailure({ statusCode: 401 }).status).toBe(401);
-  expect(authenticationFailure({ statusCode: 403 }).status).toBe(403);
+it("maps native OAuth APIError status codes without treating invalid credentials as an outage", async () => {
+  const request = new Request("https://commerce.fixture.test");
+  expect((await authenticationFailure({ statusCode: 401 }, request)).status).toBe(401);
+  expect((await authenticationFailure({ statusCode: 403 }, request)).status).toBe(403);
   expect(
-    authenticationFailure(new TypeError("network unavailable")).status,
+    (await authenticationFailure(new TypeError("network unavailable"), request)).status,
   ).toBe(503);
 });
 it("unwraps H3-wrapped validation errors", async () => {

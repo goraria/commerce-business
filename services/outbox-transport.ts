@@ -1,6 +1,6 @@
 import { clientCredentialsTokenRequest } from "better-auth/oauth2";
 import { authUrl, oauthClientId, oauthClientSecret } from "@/utils/environment";
-import { getApplicationOrigin, getServiceOrigin } from "@/utils/sso-directory";
+import { getApplicationOrigin, getServiceOrigin } from "@/modules/structure/sso-directory";
 import { machineTokenResponse, recipientResponse, type OutboxDelivery } from "@/schemas/outbox";
 import { fail } from "@/lib/errors";
 

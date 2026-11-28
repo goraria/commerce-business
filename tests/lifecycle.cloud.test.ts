@@ -5,7 +5,7 @@ import {
   exportJWK,
   SignJWT,
 } from "@gorth-com/structure/cores/jose";
-vi.mock("@/utils/sso-directory", () => ({
+vi.mock("@/modules/structure/sso-directory", () => ({
   requireServiceMachineBinding: async (_service: string, _audience: string, id: string) => {
     if (id !== "payment-backend") throw new Error("unlinked machine fixture");
   },

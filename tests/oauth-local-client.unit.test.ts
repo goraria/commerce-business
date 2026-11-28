@@ -4,7 +4,7 @@ import {
   exportJWK,
   SignJWT,
 } from "@gorth-com/structure/cores/jose";
-vi.mock("@/utils/sso-directory", () => ({
+vi.mock("@/modules/structure/sso-directory", () => ({
   getServiceClientApplication: async (_service: string, _audience: string, id: string) =>
     ["gorth-online-marketplace-solution", "gorth-online-marketplace-solution-local", "marketplace-production-v2"].includes(id)
       ? "marketplace"

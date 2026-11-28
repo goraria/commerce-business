@@ -1,4 +1,5 @@
 import type { Binding, Event } from "@/utils/interface";
+import { createHonoRequestGuard } from "@/modules/principle/request-guard";
 import type { MiddlewareHandler } from "hono";
 
 import {
@@ -35,21 +36,4 @@ export function requireMachine(scope: string): MiddlewareHandler<Binding> {
       event.set("machine", identity.clientId);
     },
   });
-}
-
-function createHonoRequestGuard<Auth>(options: {
-  verify: (request: Request) => Promise<Auth>
-  failure: (error: unknown) => Response
-  assign: (context: Event, identity: Auth) => void
-}): MiddlewareHandler<Binding> {
-  return async (context, next) => {
-    let identity: Auth
-    try {
-      identity = await options.verify(context.req.raw)
-    } catch (error) {
-      return options.failure(error)
-    }
-    options.assign(context, identity)
-    await next()
-  }
 }

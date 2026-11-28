@@ -1,24 +1,28 @@
 import {
+  createResourceServerProtocol,
+  readBearerResourceRequest,
+  verifyBearerResourceRequest,
+} from "@/modules/structure/resource-server";
+import {
   getServiceClientApplication,
   getServiceOrigin,
   requireServiceMachineBinding,
-} from "@/utils/sso-directory";
+} from "@/modules/structure/sso-directory";
 import {
-  requestToResourceInput,
-  verifyAccessTokenRequest,
+  createInsufficientScopeError,
   isInsufficientScopeError,
 } from "better-auth/oauth2";
 import { authUrl, nodeEnv } from "@/utils/environment";
 import { fail, CommerceError } from "@/lib/errors";
+
+const protocol = createResourceServerProtocol(authUrl, () => getServiceOrigin("commerce"));
+export const serviceResourceMetadata = protocol.metadata;
 export async function verifyCommerceRequest(
   request: Request,
   access: "read" | "write",
   machineScope?: string,
 ) {
-  const input = requestToResourceInput(request);
-  if (!input.authorizationHeader || !/^Bearer [^\s]+$/i.test(input.authorizationHeader))
-    fail(401, "missing_access_token");
-  input.authorizationHeader = "Bearer " + input.authorizationHeader.slice(7);
+  const input = readBearerResourceRequest(request);
   if (!authUrl) fail(503, "auth_not_configured");
   const auth = new URL(authUrl),
     aud = new URL(await getServiceOrigin("commerce"));
@@ -37,7 +41,7 @@ export async function verifyCommerceRequest(
         ))
     )
       fail(503, "invalid_auth_configuration");
-  const claims = await verifyAccessTokenRequest(input, {
+  const claims = await verifyBearerResourceRequest(input, {
     jwksUrl: new URL("/auth/jwks", auth).href,
     verifyOptions: {
       issuer: new URL("/auth", auth).href,
@@ -48,7 +52,7 @@ export async function verifyCommerceRequest(
       maxTokenAge: 600,
       clockTolerance: 0,
     },
-    requiredScopes: [machineScope ?? access],
+    requiredScopes: machineScope ? [machineScope] : ["marketplace:" + access, "restaurant:" + access],
     isScopeSatisfied: (_r, g) =>
       machineScope
         ? g.has(machineScope)
@@ -90,7 +94,7 @@ export async function verifyCommerceRequest(
     typeof claims.scope !== "string" ||
     !claims.scope.split(" ").includes(application + ":" + access)
   )
-    fail(403, "insufficient_scope");
+    throw createInsufficientScopeError([application + ":" + access]);
   if (claims.status !== undefined && claims.status !== "active")
     fail(403, "inactive_user");
   if (
@@ -109,13 +113,17 @@ export async function verifyCommerceRequest(
     expiresAt: claims.exp * 1000,
   };
 }
-export function authenticationFailure(error: unknown) {
+export function authenticationFailure(error: unknown, request: Request) {
+  return protocol.challenge(authErrorResponse(error), error, request);
+}
+
+function authErrorResponse(error: unknown) {
   if (isInsufficientScopeError(error))
     return Response.json(
-      { error: "insufficient_scope" },
+      { error: "insufficient_scope", scope: error.body?.scope },
       {
         status: 403,
-        headers: { "WWW-Authenticate": 'Bearer error="insufficient_scope"' },
+
       },
     );
   const nativeStatus = (error as { statusCode?: number })?.statusCode;
@@ -141,10 +149,6 @@ export function authenticationFailure(error: unknown) {
     },
     {
       status,
-      headers:
-        status === 401
-          ? { "WWW-Authenticate": 'Bearer error="invalid_token"' }
-          : undefined,
     },
   );
 }

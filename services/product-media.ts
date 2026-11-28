@@ -1,7 +1,7 @@
 import { fail } from "@/lib/errors"
 import { type Actor } from "@/utils/interface"
 import { type z } from "@gorth-com/structure/cores/zod"
-import { getServiceOrigin } from "@/utils/sso-directory"
+import { getServiceOrigin } from "@/modules/structure/sso-directory"
 import { type productDraftInput } from "@/schemas/product-draft"
 import { nodeEnv } from "@/utils/environment"
 

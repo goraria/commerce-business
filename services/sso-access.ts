@@ -1,4 +1,4 @@
-import { getServiceOrigin } from "@/utils/sso-directory";
+import { getServiceOrigin } from "@/modules/structure/sso-directory";
 import { authUrl } from "@/utils/environment";
 import { parseCommerceGrants } from "@/lib/auth/authorization";
 import { fail } from "@/lib/errors";
