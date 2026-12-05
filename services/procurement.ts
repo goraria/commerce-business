@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { rawRows, rawMerchantCommand, rawFingerprint, rawMerchantQuery, rawCatalogQuery, rawCheckWarehousePermission, rawStorePermissionPredicate } from "@/models/index"
+import { rawRows } from "@/database"
+import { rawMerchantCommand, rawFingerprint, rawMerchantQuery, rawCatalogQuery, rawCheckWarehousePermission, rawStorePermissionPredicate } from "@/models/index"
 import { rawRequireMerchantProfileById } from "@/models/merchant-profile"
 import { rawRequireVariantByIdAndMerchantId } from "@/models/variant"
 import { fail } from "@/lib/errors"

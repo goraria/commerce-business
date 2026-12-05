@@ -1,7 +1,7 @@
 import { uuid, scopedPageInput } from "@/schemas/commerce";
 import { merchantDetailResource } from "@/schemas/merchant-detail";
 import { listWorkbench as listWorkbenchServices } from "@/services/workbench";
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 export async function actListWorkbench(e: Event) {
   return e.json(
     await listWorkbenchServices(

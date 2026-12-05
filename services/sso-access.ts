@@ -1,21 +1,22 @@
-import { getServiceOrigin } from "@/modules/structure/sso-directory";
-import { authUrl } from "@/utils/environment";
+import { isResourceServerOrigin } from "@gorth-com/principle/modules/http/resource-origin";
+import { getPlatformServiceOrigin } from "@/lib/auth/platform-application";
+import { authUrl, isProduction } from "@/utils/environment";
 import { parseCommerceGrants } from "@/lib/auth/authorization";
 import { fail } from "@/lib/errors";
 export async function getCommerceAuthorization(
   subject: string,
-  clientId: string,
   token: string,
 ) {
-  if (!authUrl) fail(503, "sso_authorization_not_configured");
-  const serviceUrl = await getServiceOrigin("commerce");
+  const issuer = authUrl && URL.parse(authUrl);
+  if (!issuer || !isResourceServerOrigin(issuer, !isProduction)) {
+    fail(503, "sso_authorization_not_configured");
+  }
+  const audience = await getPlatformServiceOrigin();
   let response: Response;
   try {
-    response = await fetch(new URL("/external/organization/authorization", authUrl), {
+    response = await fetch(new URL("/external/organization/authorization", issuer), {
       headers: {
         Authorization: "Bearer " + token,
-        "x-oauth-resource": new URL(serviceUrl).origin,
-        "x-oauth-client-id": clientId,
       },
       cache: "no-store",
       redirect: "error",
@@ -62,11 +63,11 @@ export async function getCommerceAuthorization(
     typeof value !== "object" ||
     Array.isArray(value) ||
     value.subject !== subject ||
-    value.audience !== new URL(serviceUrl).origin
+    value.audience !== audience
   )
     fail(503, "sso_authorization_subject_mismatch");
   return parseCommerceGrants(
     value.authorization_details,
-    new URL(serviceUrl).origin,
+    audience,
   );
 }

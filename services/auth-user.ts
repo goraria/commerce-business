@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { rawRows } from "@/models/index"
+import { rawRows } from "@/database"
 import { fail } from "@/lib/errors"
 import { authUrl } from "@/utils/environment";
 import { ssoProfileInput } from "@/schemas/commerce";

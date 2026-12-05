@@ -1,13 +1,14 @@
+import { isResourceServerOrigin } from "@gorth-com/principle/modules/http/resource-origin";
+import { resourceJwtOptions } from "@gorth-com/structure/modules/auth/server/resource-jwt";
 import {
   createResourceServerProtocol,
   readBearerResourceRequest,
   verifyBearerResourceRequest,
-} from "@/modules/structure/resource-server";
+} from "@/lib/auth/resource-server";
 import {
-  getServiceClientApplication,
-  getServiceOrigin,
-  requireServiceMachineBinding,
-} from "@/modules/structure/sso-directory";
+  getPlatformClient,
+  getPlatformServiceOrigin,
+} from "@/lib/auth/platform-application";
 import {
   createInsufficientScopeError,
   isInsufficientScopeError,
@@ -15,7 +16,7 @@ import {
 import { authUrl, nodeEnv } from "@/utils/environment";
 import { fail, CommerceError } from "@/lib/errors";
 
-const protocol = createResourceServerProtocol(authUrl, () => getServiceOrigin("commerce"));
+const protocol = createResourceServerProtocol(authUrl, getPlatformServiceOrigin);
 export const serviceResourceMetadata = protocol.metadata;
 export async function verifyCommerceRequest(
   request: Request,
@@ -25,38 +26,21 @@ export async function verifyCommerceRequest(
   const input = readBearerResourceRequest(request);
   if (!authUrl) fail(503, "auth_not_configured");
   const auth = new URL(authUrl),
-    aud = new URL(await getServiceOrigin("commerce"));
-  for (const u of [auth, aud])
-    if (
-      u.username ||
-      u.password ||
-      u.search ||
-      u.hash ||
-      u.pathname !== "/" ||
-      (u.protocol !== "https:" &&
-        !(
-          nodeEnv !== "production" &&
-          u.protocol === "http:" &&
-          ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)
-        ))
+    aud = new URL(await getPlatformServiceOrigin());
+  if (
+    ![auth, aud].every((url) =>
+      isResourceServerOrigin(url, nodeEnv !== "production")
     )
-      fail(503, "invalid_auth_configuration");
+  )
+    fail(503, "invalid_auth_configuration");
   const claims = await verifyBearerResourceRequest(input, {
     jwksUrl: new URL("/auth/jwks", auth).href,
-    verifyOptions: {
-      issuer: new URL("/auth", auth).href,
-      audience: aud.origin,
-      typ: "at+jwt",
-      algorithms: ["RS256", "ES256", "EdDSA"],
-      requiredClaims: ["iss", "aud", "sub", "iat", "exp"],
+    verifyOptions: resourceJwtOptions(new URL("/auth", auth).href, aud.origin, {
+      requiredClaims: ["iss", "aud", "sub", "azp", "iat", "exp"],
       maxTokenAge: 600,
       clockTolerance: 0,
-    },
-    requiredScopes: machineScope ? [machineScope] : ["marketplace:" + access, "restaurant:" + access],
-    isScopeSatisfied: (_r, g) =>
-      machineScope
-        ? g.has(machineScope)
-        : g.has("marketplace:" + access) || g.has("restaurant:" + access),
+    }),
+    requiredScopes: machineScope ? [machineScope] : undefined,
   });
   if (
     typeof claims.sub !== "string" ||
@@ -67,18 +51,21 @@ export async function verifyCommerceRequest(
     claims.exp - claims.iat > 600
   )
     fail(401, "invalid_access_token");
-  const clientId = claims.client_id ?? claims.azp;
-  if (typeof clientId !== "string") fail(403, "client_required");
+  const clientId = claims.azp;
+  if (typeof clientId !== "string" || !clientId || clientId.length > 255)
+    fail(401, "invalid_access_token");
   if (machineScope) {
     if (
       claims.sid !== undefined ||
       claims.sub !== clientId ||
+      (claims.status !== undefined && claims.status !== "active") ||
       request.headers.has("cookie") ||
       request.headers.has("origin") ||
       request.headers.has("sec-fetch-site")
     )
       fail(403, "machine_required");
-    await requireServiceMachineBinding("commerce", aud.origin, clientId);
+    if (!(await getPlatformClient(clientId))?.machineEnabled)
+      fail(403, "client_not_allowed");
     return {
       subject: claims.sub,
       clientId,
@@ -86,15 +73,15 @@ export async function verifyCommerceRequest(
       token: input.authorizationHeader.slice(7),
     };
   }
-  const registeredApp = await getServiceClientApplication("commerce", aud.origin, clientId);
-  if (registeredApp !== "marketplace" && registeredApp !== "restaurant")
-    fail(403, "client_not_allowed");
-  const application: "marketplace" | "restaurant" = registeredApp;
+  const client = await getPlatformClient(clientId);
+  const application = client?.application;
+  if (!client?.userEnabled || !application) fail(403, "client_not_allowed");
+  const requiredScope = `${application}:${access}`;
   if (
     typeof claims.scope !== "string" ||
-    !claims.scope.split(" ").includes(application + ":" + access)
+    !claims.scope.split(" ").includes(requiredScope)
   )
-    throw createInsufficientScopeError([application + ":" + access]);
+    throw createInsufficientScopeError([requiredScope]);
   if (claims.status !== undefined && claims.status !== "active")
     fail(403, "inactive_user");
   if (

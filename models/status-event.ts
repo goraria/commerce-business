@@ -1,5 +1,5 @@
-import { sql } from "drizzle-orm"
 import { type Executor } from "@/database"
+import { statusEvents } from "@/database/schema"
 
 export async function rawStatusEvent(
   tx: Executor,
@@ -7,7 +7,5 @@ export async function rawStatusEvent(
   status: string,
   actorId: string | null = null,
 ) {
-  await tx.execute(
-    sql`INSERT INTO commerce.status_event(order_id,status,actor_id) VALUES(${orderId}::uuid,${status},${actorId}::uuid)`,
-  );
+  await tx.insert(statusEvents).values({ orderId, status, actorId });
 }

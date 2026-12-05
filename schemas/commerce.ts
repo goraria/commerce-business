@@ -1,4 +1,5 @@
 import { z } from "@gorth-com/structure/cores/zod";
+import { businessKinds } from "@/utils/constant";
 export const uuid = z.uuid();
 export const minor = z.number().int().min(0).max(1_000_000_000_000);
 export const quantity = z.number().int().min(1).max(10000);
@@ -15,7 +16,7 @@ export const merchantInput = z
     ssoOrganizationId: uuid,
     name,
     currency: z.string().regex(/^[A-Z]{3}$/),
-    businessKind: z.enum(["retail", "restaurant"]).optional(),
+    businessKind: z.enum(businessKinds).optional(),
   })
   .strict();
 export const merchantListInput = z
@@ -28,7 +29,7 @@ export const scopedPageInput = pageInput.extend({
 export const storeInput = z
   .object({
     ssoTeamId: uuid,
-    businessKind: z.enum(["retail", "restaurant"]).optional(),
+    businessKind: z.enum(businessKinds).optional(),
     name,
     code: z.string().regex(/^[a-z0-9-]{1,64}$/),
     address: z.record(z.string().max(40), z.string().max(300)).default({}),

@@ -1,7 +1,7 @@
 import {beforeAll,afterAll,it,expect} from "vitest";
 import {sql} from "drizzle-orm";
 import {database,pool} from "@/database";
-import { rawRows } from "@/models/index"
+import { rawRows } from "@/database"
 import {merchant,authority,schemas as s,storeMembership} from "./authority.fixture";
 import { rawCreateCategory } from "@/models/category"
 import { rawCreateProduct, rawEditProduct } from "@/models/product"

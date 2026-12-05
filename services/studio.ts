@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { rawRows, rawMerchantPermissionPredicate, rawStorePermissionPredicate, rawScopedMerchantPredicate } from "@/models/index"
+import { rawRows } from "@/database"
+import { rawMerchantPermissionPredicate, rawStorePermissionPredicate, rawScopedMerchantPredicate } from "@/models/index"
 import {
   studioDefinitions,
   type studioResource,

@@ -1,4 +1,4 @@
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 import * as inventoryServices from "@/services/inventory";
 import { actor, param, scopedPage, body } from "@/utils/controller";
 import { formatRows, formatPage } from "@/utils/formatter";

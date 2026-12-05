@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { database } from "@/database";
-import { rawRows } from "@/models/index"
+import { rawRows } from "@/database"
 import { fail } from "@/lib/errors"
 import { rawEnsureCustomerByActor } from "@/models/customer"
 import * as cart from "@/models/cart";
@@ -20,7 +20,8 @@ import {
 import { quoteInput, checkoutInput, addressInput } from "@/schemas/commerce";
 import { optionPrice } from "@/utils/pricing";
 import type { Actor } from "@/utils/interface";
-export async function rawListCategory(business?:"retail"|"restaurant") {
+import type { BusinessKind } from "@/utils/constant";
+export async function rawListCategory(business?: BusinessKind) {
   return rawRows(
     sql`SELECT DISTINCT ON(c.slug) c.slug AS id,NULL AS "parentId",c.slug AS code,c.name,c.slug,NULL AS description,NULL AS "iconMediaId",0 AS level,true AS "isLeaf" FROM commerce.category c JOIN commerce.merchant_profile m ON m.id=c.merchant_id WHERE c.active AND m.status='active' ${business?sql`AND EXISTS(SELECT 1 FROM commerce.store_profile bs WHERE bs.merchant_id=m.id AND bs.active AND bs.business_kind=${business})`:sql``} ORDER BY c.slug,c.merchant_id LIMIT 100`,
   );
@@ -61,7 +62,7 @@ export async function rawListProduct(raw: unknown) {
     },
   };
 }
-export async function rawGetProduct(id: string,business?:"retail"|"restaurant") {
+export async function rawGetProduct(id: string, business?: BusinessKind) {
   const [p] = await rawRows(
     sql`SELECT p.* FROM commerce.product p JOIN commerce.merchant_profile m ON m.id=p.merchant_id WHERE (p.id::text=${id} OR p.slug=${id}) AND p.status='active' AND m.status='active' ${business?sql`AND EXISTS(SELECT 1 FROM commerce.store_profile bs WHERE bs.merchant_id=m.id AND bs.active AND bs.business_kind=${business})`:sql``}`,
   );
@@ -94,12 +95,12 @@ export async function rawGetProduct(id: string,business?:"retail"|"restaurant") 
     })),
   };
 }
-export async function rawListStore(business?:"retail"|"restaurant",ids?:string[]) {
+export async function rawListStore(business?: BusinessKind, ids?:string[]) {
   return rawRows(
     sql`SELECT s.id,s.merchant_id AS "merchantId",s.name,s.code AS slug,NULL AS description,'merchant' AS type,'standard' AS badge,coalesce(s.address->>'country','VN') AS "countryCode",NULL AS "logoMediaId",false AS "isDemo" FROM commerce.store_profile s JOIN commerce.merchant_profile m ON m.id=s.merchant_id WHERE s.active AND m.status='active' ${business?sql`AND s.business_kind=${business}`:sql``} ${ids?(ids.length?sql`AND s.id IN(${sql.join(ids.map(id=>sql`${id}::uuid`),sql`,`)})`:sql`AND false`):sql``} ORDER BY s.name,s.id LIMIT 100`,
   );
 }
-export async function rawGetStore(id: string,business?:"retail"|"restaurant") {
+export async function rawGetStore(id: string, business?: BusinessKind) {
   const matches = await rawRows(sql`SELECT s.id,s.merchant_id AS "merchantId",s.name,s.code AS slug,NULL AS description,'merchant' AS type,'standard' AS badge,coalesce(s.address->>'country','VN') AS "countryCode",NULL AS "logoMediaId",false AS "isDemo" FROM commerce.store_profile s JOIN commerce.merchant_profile m ON m.id=s.merchant_id WHERE (s.id::text=${id} OR s.code=${id}) AND s.active AND m.status='active' ${business?sql`AND s.business_kind=${business}`:sql``} ORDER BY s.id LIMIT 2`);
   if (matches.length > 1) fail(409, "ambiguous_store");
   const store = matches[0];

@@ -1,11 +1,30 @@
-import { sql } from "drizzle-orm";
-import { database, type Executor } from "@/database";
-import { rawRows } from "@/models/index"
-import { fail } from "@/lib/errors"
-import { rawEnsureCustomerByActor } from "@/models/customer"
-import { rawRequireActiveStoreProfileByIdAndMerchantId } from "@/models/store-profile"
-import { rawRequireMerchantProfileById } from "@/models/merchant-profile"
-import { rawRequireVariantByIdAndMerchantId } from "@/models/variant"
+import {
+  and,
+  count,
+  eq,
+  gt,
+  isNull,
+  lte,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
+import {
+  addresses,
+  cartItems,
+  carts,
+  customers,
+  orders,
+  promotions,
+  taxes,
+} from "@/database/schema";
+import { database, type Executor, type Transaction } from "@/database";
+import { rawDatabaseColumns } from "@/models/index";
+import { fail } from "@/lib/errors";
+import { rawEnsureCustomerByActor } from "@/models/customer";
+import { rawRequireActiveStoreProfileByIdAndMerchantId } from "@/models/store-profile";
+import { rawRequireMerchantProfileById } from "@/models/merchant-profile";
+import { rawRequireVariantByIdAndMerchantId } from "@/models/variant";
 import { optionPrice, calculatePrice } from "@/utils/pricing";
 import type { Actor } from "@/utils/interface";
 import type { cartInput, cartItemInput, quoteInput } from "@/schemas/commerce";
@@ -16,10 +35,20 @@ export async function rawCheckCart(
   tx: Executor,
   version?: number,
 ) {
-  const [cart] = await rawRows(
-    sql`SELECT c.* FROM commerce.cart c JOIN commerce.customer cu ON cu.id=c.customer_id WHERE c.id=${id}::uuid AND cu.user_id=${a.id}::uuid FOR UPDATE OF c`,
-    tx,
-  );
+  const [cart] = await tx
+    .select({
+      ...rawDatabaseColumns(carts),
+      id: carts.id,
+      merchant_id: carts.merchantId,
+      customer_id: carts.customerId,
+      store_id: carts.storeId,
+      status: carts.status,
+      version: carts.version,
+    })
+    .from(carts)
+    .innerJoin(customers, eq(customers.id, carts.customerId))
+    .where(and(eq(carts.id, id), eq(customers.userId, a.id)))
+    .for("update", { of: carts });
   if (!cart) fail(404, "cart_not_found");
   if (cart.status !== "active") fail(409, "cart_not_active");
   if (version !== undefined && cart.version !== version)
@@ -36,10 +65,10 @@ export async function rawCreateCart(
     await rawRequireActiveStoreProfileByIdAndMerchantId(p.storeId, m, tx);
     const c = await rawEnsureCustomerByActor(a, tx);
     return (
-      await rawRows(
-        sql`INSERT INTO commerce.cart(merchant_id,store_id,customer_id) VALUES(${m}::uuid,${p.storeId}::uuid,${c.id}::uuid) RETURNING *`,
-        tx,
-      )
+      await tx
+        .insert(carts)
+        .values({ merchantId: m, storeId: p.storeId, customerId: c.id })
+        .returning(rawDatabaseColumns(carts))
     )[0];
   });
 }
@@ -48,10 +77,11 @@ export async function rawGetCart(a: Actor, id: string) {
     const c = await rawCheckCart(a, id, tx);
     return {
       ...c,
-      items: await rawRows(
-        sql`SELECT * FROM commerce.cart_item WHERE cart_id=${id}::uuid ORDER BY id`,
-        tx,
-      ),
+      items: await tx
+        .select(rawDatabaseColumns(cartItems))
+        .from(cartItems)
+        .where(eq(cartItems.cartId, id))
+        .orderBy(cartItems.id),
     };
   });
 }
@@ -61,27 +91,39 @@ export async function rawSetCartItem(
   p: z.infer<typeof cartItemInput>,
 ) {
   return database.transaction(async (tx) => {
-    const [hint] = await rawRows(
-      sql`SELECT merchant_id FROM commerce.cart WHERE id=${id}::uuid`,
-      tx,
-    );
+    const [hint] = await tx
+      .select({ merchant_id: carts.merchantId })
+      .from(carts)
+      .where(eq(carts.id, id));
     if (!hint) fail(404, "cart_not_found");
     await rawRequireMerchantProfileById(hint.merchant_id, tx);
     const c = await rawCheckCart(a, id, tx, p.version),
-      v = await rawRequireVariantByIdAndMerchantId(p.variantId, c.merchant_id, tx, true);
+      v = await rawRequireVariantByIdAndMerchantId(
+        p.variantId,
+        c.merchant_id,
+        tx,
+        true,
+      );
     optionPrice(v.option_groups, p.choices);
-    const count = await rawRows(
-      sql`SELECT id FROM commerce.cart_item WHERE cart_id=${id}::uuid`,
-      tx,
-    );
+    const count = await tx
+      .select({ id: cartItems.id })
+      .from(cartItems)
+      .where(eq(cartItems.cartId, id))
+      .limit(100);
     if (count.length >= 100) fail(422, "cart_item_limit");
-    const [item] = await rawRows(
-      sql`INSERT INTO commerce.cart_item(cart_id,variant_id,quantity,choices) VALUES(${id}::uuid,${p.variantId}::uuid,${p.quantity},${JSON.stringify(p.choices)}::jsonb) RETURNING *`,
-      tx,
-    );
-    await tx.execute(
-      sql`UPDATE commerce.cart SET version=version+1 WHERE id=${id}::uuid`,
-    );
+    const [item] = await tx
+      .insert(cartItems)
+      .values({
+        cartId: id,
+        variantId: p.variantId,
+        quantity: p.quantity,
+        choices: p.choices,
+      })
+      .returning(rawDatabaseColumns(cartItems));
+    await tx
+      .update(carts)
+      .set({ version: sql`${carts.version}+1` })
+      .where(eq(carts.id, id));
     return item;
   });
 }
@@ -93,29 +135,41 @@ export async function rawRemoveCartItem(
 ) {
   return database.transaction(async (tx) => {
     await rawCheckCart(a, id, tx, version);
-    const r = await rawRows(
-      sql`DELETE FROM commerce.cart_item WHERE id=${itemId}::uuid AND cart_id=${id}::uuid RETURNING id`,
-      tx,
-    );
+    const r = await tx
+      .delete(cartItems)
+      .where(and(eq(cartItems.id, itemId), eq(cartItems.cartId, id)))
+      .returning({ id: cartItems.id });
     if (!r.length) fail(404, "item_not_found");
-    await tx.execute(
-      sql`UPDATE commerce.cart SET version=version+1 WHERE id=${id}::uuid`,
-    );
+    await tx
+      .update(carts)
+      .set({ version: sql`${carts.version}+1` })
+      .where(eq(carts.id, id));
     return { removed: true };
   });
 }
 export async function rawQuoteInTransaction(
   a: Actor,
   p: z.infer<typeof quoteInput>,
-  tx: Executor,
+  tx: Transaction,
 ) {
   const c = await rawCheckCart(a, p.cartId, tx),
     m = await rawRequireMerchantProfileById(c.merchant_id, tx),
-    s = await rawRequireActiveStoreProfileByIdAndMerchantId(c.store_id, c.merchant_id, tx);
-  const lines = await rawRows(
-    sql`SELECT * FROM commerce.cart_item WHERE cart_id=${c.id}::uuid ORDER BY variant_id,id`,
-    tx,
-  );
+    s = await rawRequireActiveStoreProfileByIdAndMerchantId(
+      c.store_id,
+      c.merchant_id,
+      tx,
+    );
+  const lines = await tx
+    .select({
+      ...rawDatabaseColumns(cartItems),
+      id: cartItems.id,
+      variant_id: cartItems.variantId,
+      quantity: cartItems.quantity,
+      choices: sql<Record<string, string[]>>`${cartItems.choices}`,
+    })
+    .from(cartItems)
+    .where(eq(cartItems.cartId, c.id))
+    .orderBy(cartItems.variantId, cartItems.id);
   if (!lines.length) fail(422, "empty_cart");
   const items: Array<
     Record<string, any> & {
@@ -130,7 +184,12 @@ export async function rawQuoteInTransaction(
   > = [];
   let subtotal = 0;
   for (const line of lines) {
-    const v = await rawRequireVariantByIdAndMerchantId(line.variant_id, c.merchant_id, tx, true),
+    const v = await rawRequireVariantByIdAndMerchantId(
+        line.variant_id,
+        c.merchant_id,
+        tx,
+        true,
+      ),
       unit = Number(v.price_minor) + optionPrice(v.option_groups, line.choices);
     subtotal += unit * line.quantity;
     items.push({
@@ -147,24 +206,67 @@ export async function rawQuoteInTransaction(
   let address: Record<string, any> = {};
   if (p.delivery === "delivery") {
     if (!p.addressId) fail(422, "address_required");
-    const [ad] = await rawRows(
-      sql`SELECT recipient,phone,line1,city,country,postal_code FROM commerce.address WHERE id=${p.addressId}::uuid AND customer_id=${c.customer_id}::uuid`,
-      tx,
-    );
+    const [ad] = await tx
+      .select({
+        recipient: addresses.recipient,
+        phone: addresses.phone,
+        line1: addresses.line1,
+        city: addresses.city,
+        country: addresses.country,
+        postal_code: addresses.postalCode,
+      })
+      .from(addresses)
+      .where(
+        and(
+          eq(addresses.id, p.addressId),
+          eq(addresses.customerId, c.customer_id),
+        ),
+      );
     if (!ad) fail(404, "address_not_found");
     address = ad;
   } else address = { ...s.address, pickup: true };
-  const candidates = await rawRows(
-    sql`SELECT * FROM commerce.promotion WHERE merchant_id=${c.merchant_id}::uuid AND active AND starts_at<=now() AND ends_at>now() AND min_subtotal_minor<=${subtotal} AND ("limit" IS NULL OR used<"limit") AND (code IS NULL OR code=${p.voucher ?? null}) ORDER BY id FOR UPDATE`,
-    tx,
-  );
+  const candidates = await tx
+    .select({
+      ...rawDatabaseColumns(promotions),
+      id: promotions.id,
+      code: promotions.code,
+      kind: promotions.kind,
+      amount: sql<string>`${promotions.amount}::text`,
+      max_discount_minor: sql<
+        string | null
+      >`${promotions.maxDiscountMinor}::text`,
+      per_customer_limit: promotions.perCustomerLimit,
+    })
+    .from(promotions)
+    .where(
+      and(
+        eq(promotions.merchantId, c.merchant_id),
+        eq(promotions.active, true),
+        lte(promotions.startsAt, sql`now()`),
+        gt(promotions.endsAt, sql`now()`),
+        lte(promotions.minSubtotalMinor, subtotal),
+        or(isNull(promotions.limit), gt(promotions.limit, promotions.used)),
+        or(
+          isNull(promotions.code),
+          eq(promotions.code, sql`${p.voucher ?? null}::text`),
+        ),
+      ),
+    )
+    .orderBy(promotions.id)
+    .for("update");
   let promotion: Record<string, any> | null = null,
     best = 0;
   for (const candidate of candidates) {
-    const [u] = await rawRows(
-      sql`SELECT count(*)::int AS used FROM commerce."order" WHERE customer_id=${c.customer_id}::uuid AND promotion_id=${candidate.id}::uuid AND status NOT IN('cancelled','expired')`,
-      tx,
-    );
+    const [u] = await tx
+      .select({ used: count() })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.customerId, c.customer_id),
+          eq(orders.promotionId, candidate.id),
+          notInArray(orders.status, ["cancelled", "expired"]),
+        ),
+      );
     if (u!.used >= candidate.per_customer_limit) continue;
     const discount = calculatePrice(
       subtotal,
@@ -187,17 +289,34 @@ export async function rawQuoteInTransaction(
   if (p.voucher && (!promotion || promotion.code !== p.voucher)) {
     const v = candidates.find((v) => v.code === p.voucher);
     if (!v) fail(422, "voucher_unavailable");
-    const [u] = await rawRows(
-      sql`SELECT count(*)::int AS used FROM commerce."order" WHERE customer_id=${c.customer_id}::uuid AND promotion_id=${v.id}::uuid AND status NOT IN('cancelled','expired')`,
-      tx,
-    );
+    const [u] = await tx
+      .select({ used: count() })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.customerId, c.customer_id),
+          eq(orders.promotionId, v.id),
+          notInArray(orders.status, ["cancelled", "expired"]),
+        ),
+      );
     if (u!.used >= v.per_customer_limit) fail(422, "voucher_limit");
     promotion = v;
   }
-  const tax = await rawRows(
-    sql`SELECT * FROM commerce.tax WHERE merchant_id=${c.merchant_id}::uuid AND country=${String(address.country ?? "")} AND active ORDER BY id`,
-    tx,
-  );
+  const tax = await tx
+    .select({
+      ...rawDatabaseColumns(taxes),
+      basis_points: taxes.basisPoints,
+      inclusive: taxes.inclusive,
+    })
+    .from(taxes)
+    .where(
+      and(
+        eq(taxes.merchantId, c.merchant_id),
+        eq(taxes.country, String(address.country ?? "")),
+        eq(taxes.active, true),
+      ),
+    )
+    .orderBy(taxes.id);
   const totals = calculatePrice(
     subtotal,
     p.delivery === "delivery" ? Number(s.delivery_fee_minor) : 0,
@@ -225,10 +344,10 @@ export async function rawQuoteInTransaction(
 }
 export async function rawQuoteCart(a: Actor, p: z.infer<typeof quoteInput>) {
   return database.transaction(async (tx) => {
-    const [c] = await rawRows(
-      sql`SELECT merchant_id FROM commerce.cart WHERE id=${p.cartId}::uuid`,
-      tx,
-    );
+    const [c] = await tx
+      .select({ merchant_id: carts.merchantId })
+      .from(carts)
+      .where(eq(carts.id, p.cartId));
     if (!c) fail(404, "cart_not_found");
     await rawRequireMerchantProfileById(c.merchant_id, tx);
     const q = await rawQuoteInTransaction(a, p, tx);
@@ -248,23 +367,30 @@ export async function rawUpdateCartItem(
   p: z.infer<typeof cartItemInput>,
 ) {
   return database.transaction(async (tx) => {
-    const [hint] = await rawRows(
-      sql`SELECT merchant_id FROM commerce.cart WHERE id=${id}::uuid`,
-      tx,
-    );
+    const [hint] = await tx
+      .select({ merchant_id: carts.merchantId })
+      .from(carts)
+      .where(eq(carts.id, id));
     if (!hint) fail(404, "cart_not_found");
     await rawRequireMerchantProfileById(hint.merchant_id, tx);
     const c = await rawCheckCart(a, id, tx, p.version),
-      v = await rawRequireVariantByIdAndMerchantId(p.variantId, c.merchant_id, tx, true);
+      v = await rawRequireVariantByIdAndMerchantId(
+        p.variantId,
+        c.merchant_id,
+        tx,
+        true,
+      );
     optionPrice(v.option_groups, p.choices);
-    const r = await rawRows(
-      sql`UPDATE commerce.cart_item SET variant_id=${p.variantId}::uuid,quantity=${p.quantity},choices=${JSON.stringify(p.choices)}::jsonb WHERE id=${itemId}::uuid AND cart_id=${id}::uuid RETURNING *`,
-      tx,
-    );
+    const r = await tx
+      .update(cartItems)
+      .set({ variantId: p.variantId, quantity: p.quantity, choices: p.choices })
+      .where(and(eq(cartItems.id, itemId), eq(cartItems.cartId, id)))
+      .returning(rawDatabaseColumns(cartItems));
     if (!r.length) fail(404, "item_not_found");
-    await tx.execute(
-      sql`UPDATE commerce.cart SET version=version+1 WHERE id=${id}::uuid`,
-    );
+    await tx
+      .update(carts)
+      .set({ version: sql`${carts.version}+1` })
+      .where(eq(carts.id, id));
     return r[0];
   });
 }

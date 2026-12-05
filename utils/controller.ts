@@ -1,4 +1,5 @@
-import type { Event, Actor } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
+import type { Actor } from "@/utils/interface";
 import { uuid, pageInput, scopedPageInput } from "@/schemas/commerce";
 import { fail } from "@/lib/errors";
 export function actor(e: Event): Actor {

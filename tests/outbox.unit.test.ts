@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const transport = vi.hoisted(() => ({ remote: vi.fn() }));
 vi.mock("@/utils/environment", () => ({ authUrl: "https://outbox-sso.test", oauthClientId: "commerce-machine",
   oauthClientSecret: "fixture-secret" }));
-vi.mock("@/modules/structure/sso-directory", () => ({
+vi.mock("@/lib/auth/sso-directory", () => ({
   getServiceOrigin: async (key: string) => "https://" + key + ".fixture.test",
   getApplicationOrigin: async () => "https://outbox-sso.test",
 }));

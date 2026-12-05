@@ -13,7 +13,7 @@ Verified 2026-11-04. Changes are confined to Commerce and the explicitly authori
 
 Commerce retains the existing native `better-auth/oauth2` bearer verifier: issuer, JWKS, audience, client, scope, token type and lifetime checks. It does not issue sessions/tokens.
 
-Each authenticated user request then calls the **Gorth SSO extension** `GET /external/organization/authorization` using the existing bearer, `x-oauth-resource` and `x-oauth-client-id`. This is an application-owned endpoint, not a stock Better Auth endpoint. SSO verifies the token with native Better Auth OAuth modules, checks the live resource/client registry and reads canonical SSO memberships.
+Each authenticated user request calls the **Gorth SSO extension** `GET /external/organization/authorization` using `Authorization: Bearer`. SSO verifies the token with Better Auth against the enabled Commerce audiences, checks the verified client and resource binding, and reads canonical SSO memberships.
 
 The response contains `subject`, `audience` and resource-bound `authorization_details` carrying organization/team/action capabilities. These details are returned by the API; existing tokens are not assumed to contain custom authorization claims. Commerce uses a fixed configured SSO URL, forwards no cookie, follows no redirects, bounds the response and does not cache authority snapshots. Missing, malformed, mismatched or unavailable authority fails closed.
 

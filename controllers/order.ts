@@ -1,4 +1,4 @@
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 import * as orderServices from "@/models/order";
 import { actor, param, page, body } from "@/utils/controller";
 export async function actPaymentQuote(e:Event){return e.json({data:await orderServices.rawPaymentQuote(actor(e),param(e))});}

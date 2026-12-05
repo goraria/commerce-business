@@ -1,7 +1,8 @@
-import { sql } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import { type Executor, database } from "@/database"
+import { addresses, customers } from "@/database/schema"
 import { type Actor } from "@/utils/interface"
-import { rawRows } from "@/models/index"
+import { rawDatabaseColumns } from "@/models/index"
 import { fail } from "@/lib/errors"
 import { type customerInput, type addressInput } from "@/schemas/commerce"
 import { type z } from "@gorth-com/structure/cores/zod"
@@ -17,10 +18,8 @@ export async function rawUpdateCustomer(
   return database.transaction(async (tx) => {
     const c = await rawEnsureCustomerByActor(actor, tx);
     return (
-      await rawRows(
-        sql`UPDATE commerce.customer SET phone=${p.phone},preferences=${JSON.stringify(p.preferences)}::jsonb WHERE id=${c.id}::uuid RETURNING *`,
-        tx,
-      )
+      await tx.update(customers).set({ phone: p.phone ?? null, preferences: p.preferences })
+        .where(eq(customers.id, c.id)).returning(rawDatabaseColumns(customers))
     )[0];
   });
 }
@@ -28,10 +27,8 @@ export async function rawUpdateCustomer(
 export async function rawListAddress(actor: Actor) {
   return database.transaction(async (tx) => {
     const c = await rawEnsureCustomerByActor(actor, tx);
-    return rawRows(
-      sql`SELECT * FROM commerce.address WHERE customer_id=${c.id}::uuid ORDER BY is_default DESC,id LIMIT 100`,
-      tx,
-    );
+    return tx.select(rawDatabaseColumns(addresses)).from(addresses).where(eq(addresses.customerId, c.id))
+      .orderBy(desc(addresses.isDefault), addresses.id).limit(100);
   });
 }
 
@@ -42,32 +39,23 @@ export async function rawSaveAddress(
 ) {
   return database.transaction(async (tx) => {
     const c = await rawEnsureCustomerByActor(actor, tx);
-    await tx.execute(
-      sql`SELECT id FROM commerce.customer WHERE id=${c.id}::uuid FOR UPDATE`,
-    );
+    await tx.select({ id: customers.id }).from(customers).where(eq(customers.id, c.id)).for("update");
     if (
       id &&
       !(
-        await rawRows(
-          sql`SELECT id FROM commerce.address WHERE id=${id}::uuid AND customer_id=${c.id}::uuid`,
-          tx,
-        )
+        await tx.select({ id: addresses.id }).from(addresses)
+          .where(and(eq(addresses.id, id), eq(addresses.customerId, c.id)))
       ).length
     )
       fail(404, "address_not_found");
     if (p.isDefault)
-      await tx.execute(
-        sql`UPDATE commerce.address SET is_default=false WHERE customer_id=${c.id}::uuid`,
-      );
+      await tx.update(addresses).set({ isDefault: false }).where(eq(addresses.customerId, c.id));
+    const values = { recipient: p.recipient, phone: p.phone, line1: p.line1, city: p.city,
+      country: p.country, postalCode: p.postalCode, isDefault: p.isDefault };
     const [address] = id
-      ? await rawRows(
-          sql`UPDATE commerce.address SET recipient=${p.recipient},phone=${p.phone},line1=${p.line1},city=${p.city},country=${p.country},postal_code=${p.postalCode},is_default=${p.isDefault} WHERE id=${id}::uuid AND customer_id=${c.id}::uuid RETURNING *`,
-          tx,
-        )
-      : await rawRows(
-          sql`INSERT INTO commerce.address(customer_id,recipient,phone,line1,city,country,postal_code,is_default) VALUES(${c.id}::uuid,${p.recipient},${p.phone},${p.line1},${p.city},${p.country},${p.postalCode},${p.isDefault}) RETURNING *`,
-          tx,
-        );
+      ? await tx.update(addresses).set(values).where(and(eq(addresses.id, id), eq(addresses.customerId, c.id)))
+        .returning(rawDatabaseColumns(addresses))
+      : await tx.insert(addresses).values({ customerId: c.id, ...values }).returning(rawDatabaseColumns(addresses));
     return address;
   });
 }
@@ -75,19 +63,16 @@ export async function rawSaveAddress(
 export async function rawDeleteAddress(actor: Actor, id: string) {
   return database.transaction(async (tx) => {
     const c = await rawEnsureCustomerByActor(actor, tx);
-    const r = await rawRows(
-      sql`DELETE FROM commerce.address WHERE id=${id}::uuid AND customer_id=${c.id}::uuid RETURNING id`,
-      tx,
-    );
+    const r = await tx.delete(addresses).where(and(eq(addresses.id, id), eq(addresses.customerId, c.id)))
+      .returning({ id: addresses.id });
     if (!r.length) fail(404, "address_not_found");
     return { deleted: true };
   });
 }
 
 export async function rawEnsureCustomerByActor(actor: Actor, tx: Executor) {
-  const [c] = await rawRows(
-    sql`INSERT INTO commerce.customer(user_id) VALUES(${actor.id}::uuid) ON CONFLICT(user_id) DO UPDATE SET user_id=EXCLUDED.user_id RETURNING *`,
-    tx,
-  );
+  const [c] = await tx.insert(customers).values({ userId: actor.id })
+    .onConflictDoUpdate({ target: customers.userId, set: { userId: actor.id } })
+    .returning({ ...rawDatabaseColumns(customers), id: customers.id });
   return c!;
 }

@@ -1,5 +1,5 @@
-import { sql } from "drizzle-orm"
 import { type Executor } from "@/database"
+import { outbox } from "@/database/schema"
 
 export async function rawEmit(
   tx: Executor,
@@ -8,7 +8,5 @@ export async function rawEmit(
   resourceId: string,
   payload: unknown = {},
 ) {
-  await tx.execute(
-    sql`INSERT INTO commerce.outbox(merchant_id,type,resource_id,payload) VALUES(${merchantId}::uuid,${type},${resourceId}::uuid,${JSON.stringify(payload)}::jsonb)`,
-  );
+  await tx.insert(outbox).values({ merchantId, type, resourceId, payload });
 }

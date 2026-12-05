@@ -1,4 +1,4 @@
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 import { actor } from "@/utils/controller";
 import { studioResource,studioQuery } from "@/schemas/studio";
 import { listStudioResource as listStudioResourceServices } from "@/services/studio";

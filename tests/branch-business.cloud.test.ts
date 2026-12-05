@@ -8,7 +8,7 @@ import { listWorkbench } from "@/services/workbench";
 import { getMerchantDetail } from "@/services/merchant-detail";
 import { createWarehouse, listWarehouse } from "@/services/inventory";
 import { storeInput, pageInput } from "@/schemas/commerce";
-import { rawRows } from "@/models/index"
+import { rawRows } from "@/database"
 import type { Actor } from "@/utils/interface";
 const org = crypto.randomUUID(),
   retail = crypto.randomUUID(),

@@ -4,25 +4,22 @@ import {
   exportJWK,
   SignJWT,
 } from "@gorth-com/structure/cores/jose";
-vi.mock("@/modules/structure/sso-directory", () => ({
-  getServiceClientApplication: async (_service: string, _audience: string, id: string) =>
-    ["gorth-online-marketplace-solution", "gorth-online-marketplace-solution-local", "marketplace-production-v2"].includes(id)
-      ? "marketplace"
-      : id === "gorth-restaurant-chain-management-system" ? "restaurant" : undefined,
-  getServiceOrigin: async (key: string) => {
-    const origins: Record<string, string> = {
-      commerce: "https://commerce.fixture.test",
-    };
-    if (!origins[key]) throw new Error("Unregistered fixture service");
-    return origins[key];
+vi.mock("@/lib/auth/platform-application", () => ({
+  getPlatformClient: async (id: string) => {
+    if (id === "payment-backend") {
+      return { application: null, userEnabled: false, machineEnabled: true };
+    }
+    if (["gorth-online-marketplace-solution", "gorth-online-marketplace-solution-local", "marketplace-production-v2"].includes(id)) {
+      return { application: "marketplace", userEnabled: true, machineEnabled: false };
+    }
+    if (id === "gorth-restaurant-chain-management-system") {
+      return { application: "restaurant", userEnabled: true, machineEnabled: false };
+    }
+    if (id === "new-commerce-app") {
+      return { application: "new-storefront", userEnabled: true, machineEnabled: false };
+    }
   },
-  getApplicationOrigin: async (key: string) => {
-    const origins: Record<string, string> = {
-      commerce: "https://commerce.fixture.test",
-    };
-    if (!origins[key]) throw new Error("Unregistered fixture application");
-    return origins[key];
-  },
+  getPlatformServiceOrigin: async () => "https://commerce.fixture.test",
 }));
 vi.mock("@/utils/environment", () => ({
   authUrl: "https://sso.fixture.test",
@@ -50,7 +47,7 @@ async function request(extra: Record<string, unknown> = {}) {
     token = await new SignJWT({
       sub: "user",
       sid: "session",
-      client_id: "gorth-online-marketplace-solution-local",
+      azp: "gorth-online-marketplace-solution-local",
       scope: "marketplace:write",
       ...extra,
     })
@@ -74,17 +71,20 @@ it.each([
 ])("accepts exact Marketplace client %s", async (clientId) => {
   expect(
     await verifyCommerceRequest(
-      await request({ client_id: clientId }),
+      await request({ azp: clientId }),
       "write",
     ),
   ).toMatchObject({ application: "marketplace", clientId, subject: "user" });
 });
 it.each([
-  { client_id: "gorth-online-marketplace-solution-local-attacker" },
-  { client_id: "gorth-interactive-messaging-portal-local" },
+  { azp: "gorth-online-marketplace-solution-local-attacker" },
+  { azp: "gorth-interactive-messaging-portal-local" },
+  { azp: "unbound-new-app", scope: "new-storefront:write" },
+  { azp: undefined, client_id: "gorth-online-marketplace-solution-local" },
+  { azp: "gorth-restaurant-chain-management-system", client_id: "gorth-online-marketplace-solution-local" },
   { scope: "restaurant:write" },
   { scope: "marketplace:read" },
-  { client_id: "toString" },
+  { azp: "toString" },
 ])(
   "does not turn local support into a client/scope bypass: %j",
   async (claims) => {
@@ -97,7 +97,7 @@ it.each([
 it("accepts an explicitly bound replacement client but cannot borrow another namespace", async () => {
   expect(
     await verifyCommerceRequest(
-      await request({ client_id: "marketplace-production-v2" }),
+      await request({ azp: "marketplace-production-v2" }),
       "write",
     ),
   ).toMatchObject({
@@ -107,7 +107,7 @@ it("accepts an explicitly bound replacement client but cannot borrow another nam
   await expect(
     verifyCommerceRequest(
       await request({
-        client_id: "marketplace-production-v2",
+        azp: "marketplace-production-v2",
         scope: "restaurant:write",
       }),
       "write",
@@ -116,9 +116,37 @@ it("accepts an explicitly bound replacement client but cannot borrow another nam
   await expect(
     verifyCommerceRequest(
       await request({
-        client_id: "marketplace-production-v2-foreign",
+        azp: "marketplace-production-v2-foreign",
       }),
       "write",
+    ),
+  ).rejects.toBeDefined();
+});
+
+it("accepts a new namespace only with its local binding and exact operation scope", async () => {
+  const azp = "new-commerce-app";
+  await expect(
+    verifyCommerceRequest(await request({ azp, scope: "new-storefront:write" }), "write"),
+  ).resolves.toMatchObject({ application: "new-storefront", clientId: azp });
+  await expect(
+    verifyCommerceRequest(await request({ azp, scope: "new-storefront:read marketplace:write" }), "write"),
+  ).rejects.toMatchObject({ statusCode: 403 });
+});
+
+it("requires both the exact scope and an enabled local binding for the Payment machine route", async () => {
+  const scope = "commerce:payment:sync";
+  const grant = { azp: "payment-backend", sub: "payment-backend", sid: undefined, scope };
+  await expect(
+    verifyCommerceRequest(await request(grant), "write", scope),
+  ).resolves.toMatchObject({ application: null, clientId: "payment-backend" });
+  await expect(
+    verifyCommerceRequest(await request({ ...grant, scope: "marketplace:write" }), "write", scope),
+  ).rejects.toBeDefined();
+  await expect(
+    verifyCommerceRequest(
+      await request({ ...grant, azp: "other-backend", sub: "other-backend" }),
+      "write",
+      scope,
     ),
   ).rejects.toBeDefined();
 });

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { rawRows } from "@/models/index"
+import { rawRows } from "@/database"
 import type { Actor } from "@/utils/interface";
 export async function getCurrentUser(actor: Actor) {
   return (

@@ -1,4 +1,4 @@
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 import { rawEditCategory, rawCreateCategory, rawListCategory } from "@/models/category"
 import { rawCreateAttribute, rawListAttribute } from "@/models/attribute"
 import { rawCreateProduct, rawEditProduct, rawListProduct, rawGetProduct, rawListStudioProductManagement } from "@/models/product"

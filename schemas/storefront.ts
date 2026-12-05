@@ -1,5 +1,6 @@
 import { z } from "@gorth-com/structure/cores/zod";
-export const businessKind = z.enum(["retail", "restaurant"]).optional();
+import { businessKinds } from "@/utils/constant";
+export const businessKind = z.enum(businessKinds).optional();
 export const publicStoreIds = z
   .string()
   .max(4000)

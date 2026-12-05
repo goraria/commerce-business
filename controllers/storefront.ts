@@ -5,7 +5,7 @@ import {
   publicStoreIds,
   storefrontQuote,
 } from "@/schemas/storefront";
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 import * as services from "@/services/storefront";
 import * as customer from "@/models/customer";
 import * as order from "@/models/order";

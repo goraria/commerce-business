@@ -3,6 +3,7 @@ dotenv.config({ path: ".env.local", override: false, quiet: true });
 export const nodeEnv = process.env.NODE_ENV;
 export const isProduction = nodeEnv === "production";
 export const port = process.env.NITRO_PUBLIC_PORT;
+export const serviceUrl = process.env.NITRO_PUBLIC_SERVICE_URL;
 export const authUrl = process.env.NITRO_PUBLIC_AUTH_URL;
 export const databaseUrl = process.env.DATABASE_URL;
 export const pgPoolMax = process.env.PG_POOL_MAX;

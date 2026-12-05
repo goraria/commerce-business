@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { rawRows, rawMerchantCommand } from "@/models/index"
+import { rawRows } from "@/database"
+import { rawMerchantCommand } from "@/models/index"
 import { fail } from "@/lib/errors"
 import type { Actor } from "@/utils/interface";
 import type { taxInput, promotionInput, pageInput } from "@/schemas/commerce";

@@ -39,7 +39,7 @@ try {
   await client.query(
     "CREATE TABLE IF NOT EXISTS commerce._migration(name text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())",
   );
-  for (const name of ["20261029-commerce", "20261029-commerce-delivery","20261030-payment-sync","20261030-storefront","20261030-catalog-slug","20261030-order-note","20261030-product-draft","20261030-procurement","20261030-business-scope","20261030-loyalty","20261030-org-store-membership","20261104-better-auth-organization","20261104-organization-adapter","20261104-external-identity","20261105-store-business-kind","20261106-outbox-delivery"]) {
+  for (const name of ["20261029-commerce", "20261029-commerce-delivery","20261030-payment-sync","20261030-storefront","20261030-catalog-slug","20261030-order-note","20261030-product-draft","20261030-procurement","20261030-business-scope","20261030-loyalty","20261030-org-store-membership","20261104-better-auth-organization","20261104-organization-adapter","20261104-external-identity","20261105-store-business-kind","20261106-outbox-delivery","20261201-hospitality"]) {
     const source = await readFile(
         new URL("../database/migrations/" + name + ".sql", import.meta.url),
         "utf8",

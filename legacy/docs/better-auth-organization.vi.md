@@ -1,6 +1,6 @@
 # Commerce — chuẩn hoá Organization/Team theo Better Auth
 
-Cập nhật: 04/11/2026. Chỉ sửa `commerce-business`. Phiên bản đã cài: Bun 1.4.4, Better Auth 1.7.16, Nitro 3.0.261103-rc, Drizzle 1.0.0-rc.4 và Vitest 5.1.0. Không cài dependency, sửa lockfile, chỉnh SSO hay các ứng dụng khác. [Bản tiếng Anh](better-auth-organization.en.md).
+Cập nhật: 04/11/2026. Chỉ sửa `commerce-business`. Phiên bản đã cài: Bun 1.4.5, Better Auth 1.7.16, Nitro 3.0.261103-rc, Drizzle 1.0.0-rc.4 và Vitest 5.1.0. Không cài dependency, sửa lockfile, chỉnh SSO hay các ứng dụng khác. [Bản tiếng Anh](better-auth-organization.en.md).
 
 ## Kết quả và ranh giới trách nhiệm
 

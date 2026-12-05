@@ -1,6 +1,6 @@
 # Commerce Organization and Team implementation
 
-Updated: 2026-11-04. Scope: `commerce-business` only. Installed runtime: Bun 1.4.4, Better Auth 1.7.16, Nitro 3.0.261103-rc, Drizzle 1.0.0-rc.4, Vitest 5.1.0. No dependency installation, lockfile edits, SSO changes or application changes were made.
+Updated: 2026-11-04. Scope: `commerce-business` only. Installed runtime: Bun 1.4.5, Better Auth 1.7.16, Nitro 3.0.261103-rc, Drizzle 1.0.0-rc.4, Vitest 5.1.0. No dependency installation, lockfile edits, SSO changes or application changes were made.
 
 ## Result and ownership
 

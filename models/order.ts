@@ -1,31 +1,107 @@
-import { sql } from "drizzle-orm"
-import { type Executor, database } from "@/database"
-import { fail } from "@/lib/errors"
-import { rawRows, rawCheckOrderRead, rawCheckMerchantPermission, rawFingerprint, rawCheckStorePermission, rawCheckMerchantRead, rawStorePermissionPredicate } from "@/models/index"
-import { rawRequireMerchantProfileById } from "@/models/merchant-profile"
-import { rawEnsureCustomerByActor } from "@/models/customer"
-import { rawEmit } from "@/models/outbox"
-import { rawStatusEvent } from "@/models/status-event"
-import { rawCheckCart, rawQuoteInTransaction } from "@/models/cart"
-import { type Actor } from "@/utils/interface"
-import { type checkoutInput, type paymentInput, type pageInput, type returnInput, type returnDecisionInput, type refundInput } from "@/schemas/commerce"
-import { type z } from "@gorth-com/structure/cores/zod"
-import { roundRatio } from "@/utils/pricing"
+import { and, desc, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
+import { type Executor, database } from "@/database";
+import {
+  balances,
+  carts,
+  customers,
+  fulfillmentItems,
+  fulfillments,
+  movements,
+  orderItems,
+  orders,
+  payments,
+  promotions,
+  reservations,
+  returns,
+  statusEvents,
+  warehouses,
+} from "@/database/schema";
+import { fail } from "@/lib/errors";
+import {
+  rawDatabaseColumns,
+  rawCheckOrderRead,
+  rawCheckMerchantPermission,
+  rawFingerprint,
+  rawCheckStorePermission,
+  rawCheckMerchantRead,
+  rawStorePermissionPredicate,
+} from "@/models/index";
+import { rawRequireMerchantProfileById } from "@/models/merchant-profile";
+import { rawEnsureCustomerByActor } from "@/models/customer";
+import { rawEmit } from "@/models/outbox";
+import { rawStatusEvent } from "@/models/status-event";
+import { rawCheckCart, rawQuoteInTransaction } from "@/models/cart";
+import { type Actor } from "@/utils/interface";
+import {
+  type checkoutInput,
+  type paymentInput,
+  type pageInput,
+  type returnInput,
+  type returnDecisionInput,
+  type refundInput,
+} from "@/schemas/commerce";
+import { type z } from "@gorth-com/structure/cores/zod";
+import { roundRatio } from "@/utils/pricing";
 
+const orderFields = {
+  ...rawDatabaseColumns(orders),
+  id: orders.id,
+  merchant_id: orders.merchantId,
+  store_id: orders.storeId,
+  customer_id: orders.customerId,
+  currency: orders.currency,
+  status: orders.status,
+  payment_status: orders.paymentStatus,
+  version: orders.version,
+  expires_at: orders.expiresAt,
+  created_at: orders.createdAt,
+  promotion_id: orders.promotionId,
+  note: orders.note,
+  fingerprint: orders.fingerprint,
+  refund_reference: orders.refundReference,
+  total_minor: sql<string>`${orders.totalMinor}::text`,
+  subtotal_minor: sql<string>`${orders.subtotalMinor}::text`,
+  shipping_minor: sql<string>`${orders.shippingMinor}::text`,
+  refunded_minor: sql<string>`${orders.refundedMinor}::text`,
+};
+const reservationFields = {
+  ...rawDatabaseColumns(reservations),
+  id: reservations.id,
+  variant_id: reservations.variantId,
+  warehouse_id: reservations.warehouseId,
+  quantity: reservations.quantity,
+};
+const returnFields = {
+  ...rawDatabaseColumns(returns),
+  id: returns.id,
+  order_id: returns.orderId,
+  item_id: returns.itemId,
+  status: returns.status,
+  version: returns.version,
+  quantity: returns.quantity,
+  refund_reference: returns.refundReference,
+  refund_amount_minor: sql<string | null>`${returns.refundAmountMinor}::text`,
+};
 export async function rawCheckout(a: Actor, p: z.infer<typeof checkoutInput>) {
   return database.transaction(async (tx) => {
-    const [hint] = await rawRows(
-      sql`SELECT merchant_id FROM commerce.cart WHERE id=${p.cartId}::uuid`,
-      tx,
-    );
+    const [hint] = await tx
+      .select({ merchant_id: carts.merchantId })
+      .from(carts)
+      .where(eq(carts.id, p.cartId));
     if (!hint) fail(404, "cart_not_found");
     await rawRequireMerchantProfileById(hint.merchant_id, tx);
     const c = await rawEnsureCustomerByActor(a, tx),
       hash = rawFingerprint(p);
-    const [old] = await rawRows(
-      sql`SELECT * FROM commerce."order" WHERE customer_id=${c.id}::uuid AND merchant_id=${hint.merchant_id}::uuid AND idempotency_key=${p.idempotencyKey}`,
-      tx,
-    );
+    const [old] = await tx
+      .select(orderFields)
+      .from(orders)
+      .where(
+        and(
+          eq(orders.customerId, c.id),
+          eq(orders.merchantId, hint.merchant_id),
+          eq(orders.idempotencyKey, p.idempotencyKey),
+        ),
+      );
     if (old) {
       if (old.fingerprint !== hash) fail(409, "idempotency_conflict");
       return old;
@@ -34,48 +110,105 @@ export async function rawCheckout(a: Actor, p: z.infer<typeof checkoutInput>) {
     const q = await rawQuoteInTransaction(a, p, tx);
     if (q.totals.totalMinor !== p.expectedTotalMinor)
       fail(409, "price_changed");
-    const [o] = await rawRows(
-      sql`INSERT INTO commerce."order"(merchant_id,store_id,customer_id,cart_id,currency,subtotal_minor,discount_minor,tax_minor,shipping_minor,total_minor,address,pricing_snapshot,promotion_id,idempotency_key,fingerprint,expires_at) VALUES(${q.cart.merchant_id}::uuid,${q.cart.store_id}::uuid,${c.id}::uuid,${p.cartId}::uuid,${q.currency},${q.totals.subtotalMinor},${q.totals.discountMinor},${q.totals.taxMinor},${q.totals.shippingMinor},${q.totals.totalMinor},${JSON.stringify(q.address)}::jsonb,${JSON.stringify({ totals: q.totals, taxes: q.taxes, promotion: q.promotion })}::jsonb,${q.promotion?.id ?? null}::uuid,${p.idempotencyKey},${hash},now()+interval '15 minutes') RETURNING *`,
-      tx,
-    );
+    const [o] = await tx
+      .insert(orders)
+      .values({
+        merchantId: q.cart.merchant_id,
+        storeId: q.cart.store_id,
+        customerId: c.id,
+        cartId: p.cartId,
+        currency: q.currency,
+        subtotalMinor: q.totals.subtotalMinor,
+        discountMinor: q.totals.discountMinor,
+        taxMinor: q.totals.taxMinor,
+        shippingMinor: q.totals.shippingMinor,
+        totalMinor: q.totals.totalMinor,
+        address: q.address,
+        pricingSnapshot: {
+          totals: q.totals,
+          taxes: q.taxes,
+          promotion: q.promotion,
+        },
+        promotionId: q.promotion?.id ?? null,
+        idempotencyKey: p.idempotencyKey,
+        fingerprint: hash,
+        expiresAt: sql`now()+interval '15 minutes'`,
+      })
+      .returning(orderFields);
     if (p.note) {
-      await tx.execute(
-        sql`UPDATE commerce."order" SET note=${p.note} WHERE id=${o!.id}::uuid`,
-      );
+      await tx.update(orders).set({ note: p.note }).where(eq(orders.id, o!.id));
       o!.note = p.note;
     }
     for (const line of q.items) {
-      const [item] = await rawRows(
-        sql`INSERT INTO commerce.order_item(order_id,variant_id,sku,title,quantity,unit_minor,choices,stock_managed) VALUES(${o!.id}::uuid,${line.variant_id}::uuid,${line.sku},${line.title},${line.quantity},${line.unitMinor},${JSON.stringify(line.choices)}::jsonb,${line.stockManaged}) RETURNING id`,
-        tx,
-      );
+      const [item] = await tx
+        .insert(orderItems)
+        .values({
+          orderId: o!.id,
+          variantId: line.variant_id,
+          sku: line.sku,
+          title: line.title,
+          quantity: line.quantity,
+          unitMinor: line.unitMinor,
+          choices: line.choices,
+          stockManaged: line.stockManaged,
+        })
+        .returning({ id: orderItems.id });
       if (line.stockManaged) {
         let remaining = line.quantity;
-        const stock = await rawRows(
-          sql`SELECT b.* FROM commerce.balance b JOIN commerce.warehouse w ON w.id=b.warehouse_id WHERE b.variant_id=${line.variant_id}::uuid AND w.merchant_id=${q.cart.merchant_id}::uuid AND w.store_id=${q.cart.store_id}::uuid AND w.active AND b.on_hand>b.reserved ORDER BY b.warehouse_id FOR UPDATE OF b`,
-          tx,
-        );
+        const stock = await tx
+          .select({
+            warehouse_id: balances.warehouseId,
+            on_hand: balances.onHand,
+            reserved: balances.reserved,
+          })
+          .from(balances)
+          .innerJoin(warehouses, eq(warehouses.id, balances.warehouseId))
+          .where(
+            and(
+              eq(balances.variantId, line.variant_id),
+              eq(warehouses.merchantId, q.cart.merchant_id),
+              eq(warehouses.storeId, q.cart.store_id),
+              eq(warehouses.active, true),
+              gt(balances.onHand, balances.reserved),
+            ),
+          )
+          .orderBy(balances.warehouseId)
+          .for("update", { of: balances });
         for (const balance of stock) {
           if (!remaining) break;
           const take = Math.min(remaining, balance.on_hand - balance.reserved);
-          await tx.execute(
-            sql`UPDATE commerce.balance SET reserved=reserved+${take} WHERE warehouse_id=${balance.warehouse_id}::uuid AND variant_id=${line.variant_id}::uuid`,
-          );
-          await tx.execute(
-            sql`INSERT INTO commerce.reservation(order_id,item_id,warehouse_id,variant_id,quantity) VALUES(${o!.id}::uuid,${item!.id}::uuid,${balance.warehouse_id}::uuid,${line.variant_id}::uuid,${take})`,
-          );
+          await tx
+            .update(balances)
+            .set({ reserved: sql`${balances.reserved}+${take}` })
+            .where(
+              and(
+                eq(balances.warehouseId, balance.warehouse_id),
+                eq(balances.variantId, line.variant_id),
+              ),
+            );
+          await tx
+            .insert(reservations)
+            .values({
+              orderId: o!.id,
+              itemId: item!.id,
+              warehouseId: balance.warehouse_id,
+              variantId: line.variant_id,
+              quantity: take,
+            });
           remaining -= take;
         }
         if (remaining) fail(409, "insufficient_inventory");
       }
     }
     if (q.promotion)
-      await tx.execute(
-        sql`UPDATE commerce.promotion SET used=used+1 WHERE id=${q.promotion.id}::uuid`,
-      );
-    await tx.execute(
-      sql`UPDATE commerce.cart SET status='converted',version=version+1 WHERE id=${p.cartId}::uuid`,
-    );
+      await tx
+        .update(promotions)
+        .set({ used: sql`${promotions.used}+1` })
+        .where(eq(promotions.id, q.promotion.id));
+    await tx
+      .update(carts)
+      .set({ status: "converted", version: sql`${carts.version}+1` })
+      .where(eq(carts.id, p.cartId));
     await rawStatusEvent(tx, o!.id, "awaiting_payment", a.id);
     await rawEmit(tx, q.cart.merchant_id, "commerce.order.created", o!.id, {
       currency: q.currency,
@@ -87,36 +220,53 @@ export async function rawCheckout(a: Actor, p: z.infer<typeof checkoutInput>) {
 
 export async function rawGetOrder(a: Actor, id: string) {
   return database.transaction(async (tx) => {
-    const [h] = await rawRows(
-      sql`SELECT merchant_id FROM commerce."order" WHERE id=${id}::uuid`,
-      tx,
-    );
+    const [h] = await tx
+      .select({ merchant_id: orders.merchantId })
+      .from(orders)
+      .where(eq(orders.id, id));
     if (!h) fail(404, "order_not_found");
     await rawRequireMerchantProfileById(h.merchant_id, tx, false);
     const o = await rawRequireOrderById(id, tx);
     await rawCheckOrderRead(a, o, tx);
     return {
       ...o,
-      items: await rawRows(
-        sql`SELECT * FROM commerce.order_item WHERE order_id=${id}::uuid ORDER BY id`,
-        tx,
-      ),
-      history: await rawRows(
-        sql`SELECT status,created_at FROM commerce.status_event WHERE order_id=${id}::uuid ORDER BY created_at,id`,
-        tx,
-      ),
-      fulfillments: await rawRows(
-        sql`SELECT * FROM commerce.fulfillment WHERE order_id=${id}::uuid ORDER BY created_at,id`,
-        tx,
-      ),
-      returns: await rawRows(
-        sql`SELECT * FROM commerce.return_request WHERE order_id=${id}::uuid ORDER BY created_at,id`,
-        tx,
-      ),
-      payments: await rawRows(
-        sql`SELECT external_id AS id,amount_minor,currency FROM commerce.payment_reference WHERE order_id=${id}::uuid ORDER BY external_id`,
-        tx,
-      ),
+      items: await tx
+        .select({
+          ...rawDatabaseColumns(orderItems),
+          stock_managed: orderItems.stockManaged,
+          unit_minor: sql<string>`${orderItems.unitMinor}::text`,
+          quantity: orderItems.quantity,
+        })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, id))
+        .orderBy(orderItems.id),
+      history: await tx
+        .select({
+          status: statusEvents.status,
+          created_at: statusEvents.createdAt,
+        })
+        .from(statusEvents)
+        .where(eq(statusEvents.orderId, id))
+        .orderBy(statusEvents.createdAt, statusEvents.id),
+      fulfillments: await tx
+        .select({ ...rawDatabaseColumns(fulfillments) })
+        .from(fulfillments)
+        .where(eq(fulfillments.orderId, id))
+        .orderBy(fulfillments.createdAt, fulfillments.id),
+      returns: await tx
+        .select(returnFields)
+        .from(returns)
+        .where(eq(returns.orderId, id))
+        .orderBy(returns.createdAt, returns.id),
+      payments: await tx
+        .select({
+          id: payments.externalId,
+          amount_minor: sql<string>`${payments.amountMinor}::text`,
+          currency: payments.currency,
+        })
+        .from(payments)
+        .where(eq(payments.orderId, id))
+        .orderBy(payments.externalId),
     };
   });
 }
@@ -146,12 +296,26 @@ export async function rawRefundQuote(
   returnId: string,
 ) {
   return database.transaction(async (tx) => {
-    const [r] = await rawRows(
-      sql`SELECT r.*,o.merchant_id,o.store_id,o.currency,pr.external_id AS payment_id FROM commerce.return_request r JOIN commerce."order" o ON o.id=r.order_id JOIN commerce.payment_reference pr ON pr.order_id=o.id WHERE r.id=${returnId}::uuid AND pr.external_id=${paymentId}`,
+    const [r] = await tx
+      .select({
+        ...returnFields,
+        merchant_id: orders.merchantId,
+        store_id: orders.storeId,
+        currency: orders.currency,
+        payment_id: payments.externalId,
+      })
+      .from(returns)
+      .innerJoin(orders, eq(orders.id, returns.orderId))
+      .innerJoin(payments, eq(payments.orderId, orders.id))
+      .where(and(eq(returns.id, returnId), eq(payments.externalId, paymentId)));
+    if (!r) fail(404, "return_not_found");
+    await rawCheckStorePermission(
+      a,
+      r.merchant_id,
+      r.store_id,
+      ["finance"],
       tx,
     );
-    if (!r) fail(404, "return_not_found");
-    await rawCheckStorePermission(a, r.merchant_id, r.store_id, ["finance"], tx);
     if (!["received", "refunded"].includes(r.status) || !r.refund_amount_minor)
       fail(409, "return_not_refundable");
     return {
@@ -179,10 +343,18 @@ export async function rawSettlePaymentRefund(
 ) {
   return database.transaction(async (tx) => {
     const o = await rawRequireOrderById(id, tx);
-    const [capture] = await rawRows(
-      sql`SELECT * FROM commerce.payment_reference WHERE order_id=${id}::uuid AND external_id=${p.externalId}`,
-      tx,
-    );
+    const [capture] = await tx
+      .select({
+        ...rawDatabaseColumns(payments),
+        order_id: payments.orderId,
+        amount_minor: sql<string>`${payments.amountMinor}::text`,
+        currency: payments.currency,
+        external_id: payments.externalId,
+      })
+      .from(payments)
+      .where(
+        and(eq(payments.orderId, id), eq(payments.externalId, p.externalId)),
+      );
     if (
       !capture ||
       o.currency !== p.currency ||
@@ -190,9 +362,17 @@ export async function rawSettlePaymentRefund(
     )
       fail(422, "refund_mismatch");
     if (p.amountMinor <= Number(o.refunded_minor)) return { duplicate: true };
-    await tx.execute(
-      sql`UPDATE commerce."order" SET refunded_minor=${p.amountMinor},payment_status=${p.amountMinor === Number(o.total_minor) ? "refunded" : "partially_refunded"},version=version+1 WHERE id=${id}::uuid`,
-    );
+    await tx
+      .update(orders)
+      .set({
+        refundedMinor: p.amountMinor,
+        paymentStatus:
+          p.amountMinor === Number(o.total_minor)
+            ? "refunded"
+            : "partially_refunded",
+        version: sql`${orders.version}+1`,
+      })
+      .where(eq(orders.id, id));
     // Physical goods are restocked only by the received-return workflow.
     await rawEmit(tx, o.merchant_id, "commerce.payment.refunded", id, {
       amountMinor: p.amountMinor,
@@ -203,9 +383,23 @@ export async function rawSettlePaymentRefund(
 }
 
 export async function rawListOrder(a: Actor, p: z.infer<typeof pageInput>) {
-  return rawRows(
-    sql`SELECT o.id,o.merchant_id,o.currency,o.status,o.payment_status,o.total_minor,o.created_at,count(*) OVER()::int AS total FROM commerce."order" o JOIN commerce.customer c ON c.id=o.customer_id WHERE c.user_id=${a.id}::uuid ORDER BY o.created_at DESC,o.id LIMIT ${p.limit} OFFSET ${p.offset}`,
-  );
+  return database
+    .select({
+      id: orders.id,
+      merchant_id: orders.merchantId,
+      currency: orders.currency,
+      status: orders.status,
+      payment_status: orders.paymentStatus,
+      total_minor: sql<string>`${orders.totalMinor}::text`,
+      created_at: orders.createdAt,
+      total: sql<number>`count(*) over()::int`,
+    })
+    .from(orders)
+    .innerJoin(customers, eq(customers.id, orders.customerId))
+    .where(eq(customers.userId, a.id))
+    .orderBy(desc(orders.createdAt), orders.id)
+    .limit(p.limit)
+    .offset(p.offset);
 }
 
 export async function rawListMerchantOrder(
@@ -215,10 +409,23 @@ export async function rawListMerchantOrder(
 ) {
   return database.transaction(async (tx) => {
     await rawCheckMerchantRead(a, m, tx);
-    return rawRows(
-      sql`SELECT o.*,count(*) OVER()::int AS total FROM commerce."order" o WHERE o.merchant_id=${m}::uuid AND ${rawStorePermissionPredicate(a, sql`o.merchant_id`, sql`o.store_id`, ["fulfillment", "finance", "support", "read"])} ORDER BY o.created_at DESC,o.id LIMIT ${p.limit} OFFSET ${p.offset}`,
-      tx,
-    );
+    return tx
+      .select({ ...orderFields, total: sql<number>`count(*) over()::int` })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.merchantId, m),
+          rawStorePermissionPredicate(
+            a,
+            sql`${orders.merchantId}`,
+            sql`${orders.storeId}`,
+            ["fulfillment", "finance", "support", "read"],
+          ),
+        ),
+      )
+      .orderBy(desc(orders.createdAt), orders.id)
+      .limit(p.limit)
+      .offset(p.offset);
   });
 }
 
@@ -228,24 +435,39 @@ export async function rawReleaseOrder(
   tx: Executor,
   actorId: string | null,
 ) {
-  const reserved = await rawRows(
-    sql`SELECT * FROM commerce.reservation WHERE order_id=${o.id}::uuid AND status='reserved' ORDER BY warehouse_id,variant_id FOR UPDATE`,
-    tx,
-  );
+  const reserved = await tx
+    .select(reservationFields)
+    .from(reservations)
+    .where(
+      and(eq(reservations.orderId, o.id), eq(reservations.status, "reserved")),
+    )
+    .orderBy(reservations.warehouseId, reservations.variantId)
+    .for("update");
   for (const r of reserved)
-    await tx.execute(
-      sql`UPDATE commerce.balance SET reserved=reserved-${r.quantity} WHERE warehouse_id=${r.warehouse_id}::uuid AND variant_id=${r.variant_id}::uuid`,
+    await tx
+      .update(balances)
+      .set({ reserved: sql`${balances.reserved}-${r.quantity}` })
+      .where(
+        and(
+          eq(balances.warehouseId, r.warehouse_id),
+          eq(balances.variantId, r.variant_id),
+        ),
+      );
+  await tx
+    .update(reservations)
+    .set({ status: "released" })
+    .where(
+      and(eq(reservations.orderId, o.id), eq(reservations.status, "reserved")),
     );
-  await tx.execute(
-    sql`UPDATE commerce.reservation SET status='released' WHERE order_id=${o.id}::uuid AND status='reserved'`,
-  );
   if (o.promotion_id)
-    await tx.execute(
-      sql`UPDATE commerce.promotion SET used=greatest(used-1,0) WHERE id=${o.promotion_id}::uuid`,
-    );
-  await tx.execute(
-    sql`UPDATE commerce."order" SET status=${status},version=version+1 WHERE id=${o.id}::uuid`,
-  );
+    await tx
+      .update(promotions)
+      .set({ used: sql`greatest(${promotions.used}-1,0)` })
+      .where(eq(promotions.id, o.promotion_id));
+  await tx
+    .update(orders)
+    .set({ status: status, version: sql`${orders.version}+1` })
+    .where(eq(orders.id, o.id));
   await rawStatusEvent(tx, o.id, status, actorId);
   await rawEmit(tx, o.merchant_id, "commerce.order." + status, o.id);
 }
@@ -257,24 +479,31 @@ export async function rawCancelOrder(
   reason?: string,
 ) {
   return database.transaction(async (tx) => {
-    const [h] = await rawRows(
-      sql`SELECT merchant_id FROM commerce."order" WHERE id=${id}::uuid`,
-      tx,
-    );
+    const [h] = await tx
+      .select({ merchant_id: orders.merchantId })
+      .from(orders)
+      .where(eq(orders.id, id));
     if (!h) fail(404, "order_not_found");
     await rawRequireMerchantProfileById(h.merchant_id, tx, false);
     const o = await rawRequireOrderById(id, tx);
     const c = await rawEnsureCustomerByActor(a, tx);
     if (c.id !== o.customer_id)
-      await rawCheckStorePermission(a, o.merchant_id, o.store_id, ["support"], tx);
+      await rawCheckStorePermission(
+        a,
+        o.merchant_id,
+        o.store_id,
+        ["support"],
+        tx,
+      );
     if (o.version !== version) fail(409, "version_conflict");
     if (o.status !== "awaiting_payment" || o.payment_status !== "unpaid")
       fail(409, "order_not_cancellable");
     await rawReleaseOrder(o, "cancelled", tx, a.id);
     if (reason)
-      await tx.execute(
-        sql`UPDATE commerce."order" SET cancellation_reason=${reason} WHERE id=${id}::uuid`,
-      );
+      await tx
+        .update(orders)
+        .set({ cancellationReason: reason })
+        .where(eq(orders.id, id));
     return { cancelled: true };
   });
 }
@@ -284,17 +513,28 @@ export async function rawConfirmPayment(
   p: z.infer<typeof paymentInput>,
 ) {
   return database.transaction(async (tx) => {
-    const [h] = await rawRows(
-      sql`SELECT merchant_id FROM commerce."order" WHERE id=${id}::uuid`,
-      tx,
-    );
+    const [h] = await tx
+      .select({ merchant_id: orders.merchantId })
+      .from(orders)
+      .where(eq(orders.id, id));
     if (!h) fail(404, "order_not_found");
     await rawRequireMerchantProfileById(h.merchant_id, tx, false);
     const o = await rawRequireOrderById(id, tx);
-    const [previous] = await rawRows(
-      sql`SELECT * FROM commerce.payment_reference WHERE external_id=${p.externalId} OR event_id=${p.eventId}`,
-      tx,
-    );
+    const [previous] = await tx
+      .select({
+        ...rawDatabaseColumns(payments),
+        order_id: payments.orderId,
+        amount_minor: sql<string>`${payments.amountMinor}::text`,
+        currency: payments.currency,
+        external_id: payments.externalId,
+      })
+      .from(payments)
+      .where(
+        or(
+          eq(payments.externalId, p.externalId),
+          eq(payments.eventId, p.eventId),
+        ),
+      );
     if (previous) {
       if (
         previous.order_id !== id ||
@@ -319,12 +559,22 @@ export async function rawConfirmPayment(
     ) {
       if (o.status === "awaiting_payment")
         await rawReleaseOrder(o, "expired", tx, null);
-      await tx.execute(
-        sql`INSERT INTO commerce.payment_reference(order_id,external_id,event_id,amount_minor,currency) VALUES(${id}::uuid,${p.externalId},${p.eventId},${p.amountMinor},${p.currency})`,
-      );
-      await tx.execute(
-        sql`UPDATE commerce."order" SET payment_status='refund_pending',version=version+1 WHERE id=${id}::uuid`,
-      );
+      await tx
+        .insert(payments)
+        .values({
+          orderId: id,
+          externalId: p.externalId,
+          eventId: p.eventId,
+          amountMinor: p.amountMinor,
+          currency: p.currency,
+        });
+      await tx
+        .update(orders)
+        .set({
+          paymentStatus: "refund_pending",
+          version: sql`${orders.version}+1`,
+        })
+        .where(eq(orders.id, id));
       await rawEmit(tx, o.merchant_id, "commerce.payment.refund_required", id, {
         externalId: p.externalId,
         amountMinor: p.amountMinor,
@@ -333,27 +583,62 @@ export async function rawConfirmPayment(
       return { confirmed: false, refundRequired: true };
     }
     if (o.status !== "awaiting_payment") fail(409, "payment_cannot_confirm");
-    const reservations = await rawRows(
-      sql`SELECT * FROM commerce.reservation WHERE order_id=${id}::uuid AND status='reserved' ORDER BY warehouse_id,variant_id FOR UPDATE`,
-      tx,
-    );
-    for (const r of reservations) {
-      await tx.execute(
-        sql`UPDATE commerce.balance SET on_hand=on_hand-${r.quantity},reserved=reserved-${r.quantity} WHERE warehouse_id=${r.warehouse_id}::uuid AND variant_id=${r.variant_id}::uuid`,
-      );
-      await tx.execute(
-        sql`INSERT INTO commerce.movement(merchant_id,warehouse_id,variant_id,quantity,reason,command_key,fingerprint) VALUES(${o.merchant_id}::uuid,${r.warehouse_id}::uuid,${r.variant_id}::uuid,${-r.quantity},'order_paid',${"consume:" + r.id},${id})`,
-      );
+    const heldReservations = await tx
+      .select(reservationFields)
+      .from(reservations)
+      .where(
+        and(eq(reservations.orderId, id), eq(reservations.status, "reserved")),
+      )
+      .orderBy(reservations.warehouseId, reservations.variantId)
+      .for("update");
+    for (const r of heldReservations) {
+      await tx
+        .update(balances)
+        .set({
+          onHand: sql`${balances.onHand}-${r.quantity}`,
+          reserved: sql`${balances.reserved}-${r.quantity}`,
+        })
+        .where(
+          and(
+            eq(balances.warehouseId, r.warehouse_id),
+            eq(balances.variantId, r.variant_id),
+          ),
+        );
+      await tx
+        .insert(movements)
+        .values({
+          merchantId: o.merchant_id,
+          warehouseId: r.warehouse_id,
+          variantId: r.variant_id,
+          quantity: -r.quantity,
+          reason: "order_paid",
+          commandKey: "consume:" + r.id,
+          fingerprint: id,
+        });
     }
-    await tx.execute(
-      sql`UPDATE commerce.reservation SET status='consumed' WHERE order_id=${id}::uuid AND status='reserved'`,
-    );
-    await tx.execute(
-      sql`INSERT INTO commerce.payment_reference(order_id,external_id,event_id,amount_minor,currency) VALUES(${id}::uuid,${p.externalId},${p.eventId},${p.amountMinor},${p.currency})`,
-    );
-    await tx.execute(
-      sql`UPDATE commerce."order" SET status='confirmed',payment_status='paid',version=version+1 WHERE id=${id}::uuid`,
-    );
+    await tx
+      .update(reservations)
+      .set({ status: "consumed" })
+      .where(
+        and(eq(reservations.orderId, id), eq(reservations.status, "reserved")),
+      );
+    await tx
+      .insert(payments)
+      .values({
+        orderId: id,
+        externalId: p.externalId,
+        eventId: p.eventId,
+        amountMinor: p.amountMinor,
+        currency: p.currency,
+      });
+    await tx
+      .update(orders)
+      .set({
+        status: "confirmed",
+        paymentStatus: "paid",
+        version: sql`${orders.version}+1`,
+      })
+      .where(eq(orders.id, id));
     await rawStatusEvent(tx, id, "confirmed");
     await rawEmit(tx, o.merchant_id, "commerce.order.paid", id);
     return { confirmed: true };
@@ -366,10 +651,10 @@ export async function rawCreateReturn(
   p: z.infer<typeof returnInput>,
 ) {
   return database.transaction(async (tx) => {
-    const [h] = await rawRows(
-      sql`SELECT merchant_id FROM commerce."order" WHERE id=${id}::uuid`,
-      tx,
-    );
+    const [h] = await tx
+      .select({ merchant_id: orders.merchantId })
+      .from(orders)
+      .where(eq(orders.id, id));
     if (!h) fail(404, "order_not_found");
     await rawRequireMerchantProfileById(h.merchant_id, tx, false);
     const o = await rawRequireOrderById(id, tx),
@@ -380,25 +665,46 @@ export async function rawCreateReturn(
       Date.now() - new Date(o.created_at).getTime() > 30 * 86400000
     )
       fail(409, "return_unavailable");
-    const [item] = await rawRows(
-      sql`SELECT * FROM commerce.order_item WHERE id=${p.itemId}::uuid AND order_id=${id}::uuid`,
-      tx,
-    );
+    const [item] = await tx
+      .select({
+        ...rawDatabaseColumns(orderItems),
+        stock_managed: orderItems.stockManaged,
+        unit_minor: sql<string>`${orderItems.unitMinor}::text`,
+        quantity: orderItems.quantity,
+      })
+      .from(orderItems)
+      .where(and(eq(orderItems.id, p.itemId), eq(orderItems.orderId, id)));
     if (!item) fail(404, "item_not_found");
-    const [delivered] = await rawRows(
-      sql`SELECT coalesce(sum(fi.quantity),0)::int AS quantity FROM commerce.fulfillment_item fi JOIN commerce.fulfillment f ON f.id=fi.fulfillment_id WHERE fi.item_id=${p.itemId}::uuid AND f.status='delivered'`,
-      tx,
-    );
-    const [used] = await rawRows(
-      sql`SELECT coalesce(sum(quantity),0)::int AS quantity FROM commerce.return_request WHERE item_id=${p.itemId}::uuid AND status<>'rejected'`,
-      tx,
-    );
+    const [delivered] = await tx
+      .select({
+        quantity: sql<number>`coalesce(sum(${fulfillmentItems.quantity}),0)::int`,
+      })
+      .from(fulfillmentItems)
+      .innerJoin(
+        fulfillments,
+        eq(fulfillments.id, fulfillmentItems.fulfillmentId),
+      )
+      .where(
+        and(
+          eq(fulfillmentItems.itemId, p.itemId),
+          eq(fulfillments.status, "delivered"),
+        ),
+      );
+    const [used] = await tx
+      .select({ quantity: sql<number>`coalesce(sum(quantity),0)::int` })
+      .from(returns)
+      .where(and(eq(returns.itemId, p.itemId), ne(returns.status, "rejected")));
     if (p.quantity + used!.quantity > delivered!.quantity)
       fail(409, "return_quantity_exceeded");
-    const [r] = await rawRows(
-      sql`INSERT INTO commerce.return_request(order_id,item_id,quantity,reason) VALUES(${id}::uuid,${p.itemId}::uuid,${p.quantity},${p.reason}) RETURNING *`,
-      tx,
-    );
+    const [r] = await tx
+      .insert(returns)
+      .values({
+        orderId: id,
+        itemId: p.itemId,
+        quantity: p.quantity,
+        reason: p.reason,
+      })
+      .returning(returnFields);
     await rawEmit(tx, o.merchant_id, "commerce.return.requested", r!.id);
     return r;
   });
@@ -410,10 +716,15 @@ export async function rawDecideReturn(
   p: z.infer<typeof returnDecisionInput>,
 ) {
   return database.transaction(async (tx) => {
-    const [hint] = await rawRows(
-      sql`SELECT r.*,o.merchant_id,o.store_id FROM commerce.return_request r JOIN commerce."order" o ON o.id=r.order_id WHERE r.id=${id}::uuid`,
-      tx,
-    );
+    const [hint] = await tx
+      .select({
+        order_id: returns.orderId,
+        merchant_id: orders.merchantId,
+        store_id: orders.storeId,
+      })
+      .from(returns)
+      .innerJoin(orders, eq(orders.id, returns.orderId))
+      .where(eq(returns.id, id));
     if (!hint) fail(404, "return_not_found");
     await rawCheckStorePermission(
       a,
@@ -423,10 +734,11 @@ export async function rawDecideReturn(
       tx,
     );
     const o = await rawRequireOrderById(hint.order_id, tx);
-    const [r] = await rawRows(
-      sql`SELECT * FROM commerce.return_request WHERE id=${id}::uuid FOR UPDATE`,
-      tx,
-    );
+    const [r] = await tx
+      .select(returnFields)
+      .from(returns)
+      .where(eq(returns.id, id))
+      .for("update");
     if (r!.version !== p.version) fail(409, "version_conflict");
     if (!(
       (r!.status === "requested" &&
@@ -436,20 +748,37 @@ export async function rawDecideReturn(
       fail(409, "invalid_return_transition");
     let amount: number | null = null;
     if (p.status === "received") {
-      const [item] = await rawRows(
-        sql`SELECT * FROM commerce.order_item WHERE id=${r!.item_id}::uuid`,
-        tx,
-      );
+      const [item] = await tx
+        .select({
+          ...rawDatabaseColumns(orderItems),
+          stock_managed: orderItems.stockManaged,
+          unit_minor: sql<string>`${orderItems.unitMinor}::text`,
+          quantity: orderItems.quantity,
+        })
+        .from(orderItems)
+        .where(eq(orderItems.id, r!.item_id));
       if (item!.stock_managed) {
-        const stock = await rawRows(
-          sql`SELECT * FROM commerce.reservation WHERE item_id=${r!.item_id}::uuid AND status='consumed' ORDER BY warehouse_id,id`,
-          tx,
-        );
+        const stock = await tx
+          .select(reservationFields)
+          .from(reservations)
+          .where(
+            and(
+              eq(reservations.itemId, r!.item_id),
+              eq(reservations.status, "consumed"),
+            ),
+          )
+          .orderBy(reservations.warehouseId, reservations.id);
         let remaining = r!.quantity;
-        const [prior] = await rawRows(
-          sql`SELECT coalesce(sum(quantity),0)::int AS quantity FROM commerce.return_request WHERE item_id=${r!.item_id}::uuid AND id<>${id}::uuid AND status IN('received','refunded')`,
-          tx,
-        );
+        const [prior] = await tx
+          .select({ quantity: sql<number>`coalesce(sum(quantity),0)::int` })
+          .from(returns)
+          .where(
+            and(
+              eq(returns.itemId, r!.item_id),
+              ne(returns.id, id),
+              inArray(returns.status, ["received", "refunded"]),
+            ),
+          );
         let skip = prior!.quantity;
         for (const s of stock) {
           const offset = Math.min(skip, s.quantity);
@@ -457,12 +786,26 @@ export async function rawDecideReturn(
           const take = Math.min(remaining, s.quantity - offset);
           if (!take) continue;
           remaining -= take;
-          await tx.execute(
-            sql`UPDATE commerce.balance SET on_hand=on_hand+${take} WHERE warehouse_id=${s.warehouse_id}::uuid AND variant_id=${s.variant_id}::uuid`,
-          );
-          await tx.execute(
-            sql`INSERT INTO commerce.movement(merchant_id,warehouse_id,variant_id,quantity,reason,command_key,fingerprint) VALUES(${o.merchant_id}::uuid,${s.warehouse_id}::uuid,${s.variant_id}::uuid,${take},'return_received',${"return:" + id + ":" + s.id},${id})`,
-          );
+          await tx
+            .update(balances)
+            .set({ onHand: sql`${balances.onHand}+${take}` })
+            .where(
+              and(
+                eq(balances.warehouseId, s.warehouse_id),
+                eq(balances.variantId, s.variant_id),
+              ),
+            );
+          await tx
+            .insert(movements)
+            .values({
+              merchantId: o.merchant_id,
+              warehouseId: s.warehouse_id,
+              variantId: s.variant_id,
+              quantity: take,
+              reason: "return_received",
+              commandKey: "return:" + id + ":" + s.id,
+              fingerprint: id,
+            });
         }
         if (remaining) fail(409, "return_stock_mismatch");
       }
@@ -475,10 +818,15 @@ export async function rawDecideReturn(
               Number(o.subtotal_minor),
             );
     }
-    const [updated] = await rawRows(
-      sql`UPDATE commerce.return_request SET status=${p.status},refund_amount_minor=${amount},version=version+1 WHERE id=${id}::uuid RETURNING *`,
-      tx,
-    );
+    const [updated] = await tx
+      .update(returns)
+      .set({
+        status: p.status,
+        refundAmountMinor: amount,
+        version: sql`${returns.version}+1`,
+      })
+      .where(eq(returns.id, id))
+      .returning(returnFields);
     await rawEmit(tx, o.merchant_id, "commerce.return." + p.status, id, {
       refundAmountMinor: amount,
     });
@@ -491,17 +839,19 @@ export async function rawConfirmRefund(
   p: z.infer<typeof refundInput>,
 ) {
   return database.transaction(async (tx) => {
-    const [h] = await rawRows(
-      sql`SELECT r.*,o.merchant_id FROM commerce.return_request r JOIN commerce."order" o ON o.id=r.order_id WHERE r.id=${id}::uuid`,
-      tx,
-    );
+    const [h] = await tx
+      .select({ order_id: returns.orderId, merchant_id: orders.merchantId })
+      .from(returns)
+      .innerJoin(orders, eq(orders.id, returns.orderId))
+      .where(eq(returns.id, id));
     if (!h) fail(404, "return_not_found");
     await rawRequireMerchantProfileById(h.merchant_id, tx, false);
     const o = await rawRequireOrderById(h.order_id, tx),
-      [r] = await rawRows(
-        sql`SELECT * FROM commerce.return_request WHERE id=${id}::uuid FOR UPDATE`,
-        tx,
-      );
+      [r] = await tx
+        .select(returnFields)
+        .from(returns)
+        .where(eq(returns.id, id))
+        .for("update");
     if (r!.status === "refunded") {
       if (
         r!.refund_reference !== p.externalId ||
@@ -517,10 +867,10 @@ export async function rawConfirmRefund(
       o.currency !== p.currency
     )
       fail(422, "refund_mismatch");
-    const [refunded] = await rawRows(
-      sql`SELECT coalesce(sum(refund_amount_minor),0) AS amount FROM commerce.return_request WHERE order_id=${o.id}::uuid AND status='refunded'`,
-      tx,
-    );
+    const [refunded] = await tx
+      .select({ amount: sql<string>`coalesce(sum(refund_amount_minor),0)` })
+      .from(returns)
+      .where(and(eq(returns.orderId, o.id), eq(returns.status, "refunded")));
     if (
       Number(refunded!.amount) + p.amountMinor >
       Number(o.total_minor) - Number(o.shipping_minor)
@@ -531,19 +881,41 @@ export async function rawConfirmRefund(
     );
     if (
       (
-        await rawRows(
-          sql`SELECT id FROM commerce.return_request WHERE refund_reference=${p.externalId} UNION ALL SELECT id FROM commerce."order" WHERE refund_reference=${p.externalId}`,
-          tx,
-        )
+        await tx
+          .select({ id: returns.id })
+          .from(returns)
+          .where(eq(returns.refundReference, p.externalId))
+          .unionAll(
+            tx
+              .select({ id: orders.id })
+              .from(orders)
+              .where(eq(orders.refundReference, p.externalId)),
+          )
       ).length
     )
       fail(409, "refund_reference_conflict");
-    await tx.execute(
-      sql`UPDATE commerce.return_request SET status='refunded',refund_reference=${p.externalId},version=version+1 WHERE id=${id}::uuid`,
-    );
-    await tx.execute(
-      sql`UPDATE commerce."order" SET refunded_minor=greatest(refunded_minor,${Number(refunded!.amount) + p.amountMinor}),payment_status=${Math.max(Number(o.refunded_minor), Number(refunded!.amount) + p.amountMinor) === Number(o.total_minor) ? "refunded" : "partially_refunded"},version=version+1 WHERE id=${o.id}::uuid`,
-    );
+    await tx
+      .update(returns)
+      .set({
+        status: "refunded",
+        refundReference: p.externalId,
+        version: sql`${returns.version}+1`,
+      })
+      .where(eq(returns.id, id));
+    await tx
+      .update(orders)
+      .set({
+        refundedMinor: sql`greatest(${orders.refundedMinor},${Number(refunded!.amount) + p.amountMinor})`,
+        paymentStatus:
+          Math.max(
+            Number(o.refunded_minor),
+            Number(refunded!.amount) + p.amountMinor,
+          ) === Number(o.total_minor)
+            ? "refunded"
+            : "partially_refunded",
+        version: sql`${orders.version}+1`,
+      })
+      .where(eq(orders.id, o.id));
     await rawEmit(tx, o.merchant_id, "commerce.return.refunded", id);
     return { refunded: true };
   });
@@ -554,10 +926,10 @@ export async function rawConfirmOrderRefund(
   p: z.infer<typeof refundInput>,
 ) {
   return database.transaction(async (tx) => {
-    const [hint] = await rawRows(
-      sql`SELECT merchant_id FROM commerce."order" WHERE id=${id}::uuid`,
-      tx,
-    );
+    const [hint] = await tx
+      .select({ merchant_id: orders.merchantId })
+      .from(orders)
+      .where(eq(orders.id, id));
     if (!hint) fail(404, "order_not_found");
     await rawRequireMerchantProfileById(hint.merchant_id, tx, false);
     const o = await rawRequireOrderById(id, tx);
@@ -574,26 +946,39 @@ export async function rawConfirmOrderRefund(
     );
     if (
       (
-        await rawRows(
-          sql`SELECT id FROM commerce.return_request WHERE refund_reference=${p.externalId} UNION ALL SELECT id FROM commerce."order" WHERE refund_reference=${p.externalId}`,
-          tx,
-        )
+        await tx
+          .select({ id: returns.id })
+          .from(returns)
+          .where(eq(returns.refundReference, p.externalId))
+          .unionAll(
+            tx
+              .select({ id: orders.id })
+              .from(orders)
+              .where(eq(orders.refundReference, p.externalId)),
+          )
       ).length
     )
       fail(409, "refund_reference_conflict");
-    await tx.execute(
-      sql`UPDATE commerce."order" SET payment_status='refunded',refunded_minor=total_minor,refund_reference=${p.externalId},version=version+1 WHERE id=${id}::uuid`,
-    );
+    await tx
+      .update(orders)
+      .set({
+        paymentStatus: "refunded",
+        refundedMinor: sql`${orders.totalMinor}`,
+        refundReference: p.externalId,
+        version: sql`${orders.version}+1`,
+      })
+      .where(eq(orders.id, id));
     await rawEmit(tx, o.merchant_id, "commerce.order.refunded", id);
     return { refunded: true };
   });
 }
 
 export async function rawRequireOrderById(id: string, tx: Executor) {
-  const [o] = await rawRows(
-    sql`SELECT * FROM commerce."order" WHERE id=${id}::uuid FOR UPDATE`,
-    tx,
-  );
+  const [o] = await tx
+    .select(orderFields)
+    .from(orders)
+    .where(eq(orders.id, id))
+    .for("update");
   if (!o) fail(404, "order_not_found");
   return o;
 }

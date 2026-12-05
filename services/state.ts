@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { rawRows, rawMerchantQuery, rawCheckMerchantPermission, rawCheckStorePermission, rawCheckWarehousePermission } from "@/models/index"
+import { rawRows } from "@/database"
+import { rawMerchantQuery, rawCheckMerchantPermission, rawCheckStorePermission, rawCheckWarehousePermission } from "@/models/index"
 import { fail } from "@/lib/errors"
 import { rawEmit } from "@/models/outbox"
 import type { Actor } from "@/utils/interface";

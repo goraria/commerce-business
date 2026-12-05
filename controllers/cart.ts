@@ -1,4 +1,4 @@
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 import * as cartServices from "@/models/cart";
 import { actor, param, page, body } from "@/utils/controller";
 import { formatRows, formatPage } from "@/utils/formatter";

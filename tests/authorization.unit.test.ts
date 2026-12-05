@@ -1,20 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
-vi.mock("@/modules/structure/sso-directory", () => ({
-  getServiceOrigin: async (key: string) => {
-    const origins: Record<string, string> = {"commerce":"https://commerce.test"};
-    if (!origins[key]) throw new Error("Unregistered fixture service");
-    return origins[key];
-  },
-  getApplicationOrigin: async (key: string) => {
-    const origins: Record<string, string> = {"commerce":"https://commerce.test"};
-    if (!origins[key]) throw new Error("Unregistered fixture application");
-    return origins[key];
-  },
+vi.mock("@/lib/auth/platform-application", () => ({
+  getPlatformServiceOrigin: async () => "https://commerce.test",
 }));
 vi.mock("@/utils/environment", () => ({
   oauthClientBindings: undefined,
   authUrl: "https://sso.test",
   serviceUrl: "https://commerce.test",
+  isProduction: true,
 }));
 import {
   parseCommerceGrants,
@@ -105,7 +97,7 @@ it("forwards bearer only to configured SSO, without cookies or arbitrary URL", a
         authorization_details: [detail],
       }),
     );
-  expect(await getCommerceAuthorization("u", "client", "token")).toHaveLength(
+  expect(await getCommerceAuthorization("u", "token")).toHaveLength(
     1,
   );
   expect(fetch).toHaveBeenCalledWith(
@@ -115,8 +107,6 @@ it("forwards bearer only to configured SSO, without cookies or arbitrary URL", a
       redirect: "error",
       headers: {
         Authorization: "Bearer token",
-        "x-oauth-resource": audience,
-        "x-oauth-client-id": "client",
       },
     }),
   );
@@ -126,7 +116,7 @@ it.each([401, 403, 500])("fails closed when SSO returns %i", async (status) => {
     new Response(null, { status }),
   );
   await expect(
-    getCommerceAuthorization("u", "client", "token"),
+    getCommerceAuthorization("u", "token"),
   ).rejects.toMatchObject({ status: status === 500 ? 503 : status });
 });
 it("fails closed on network errors and mismatched subjects", async () => {
@@ -134,7 +124,7 @@ it("fails closed on network errors and mismatched subjects", async () => {
     .spyOn(globalThis, "fetch")
     .mockRejectedValue(new Error("offline"));
   await expect(
-    getCommerceAuthorization("u", "client", "token"),
+    getCommerceAuthorization("u", "token"),
   ).rejects.toMatchObject({ status: 503 });
   fetch.mockResolvedValue(
     Response.json({
@@ -144,7 +134,7 @@ it("fails closed on network errors and mismatched subjects", async () => {
     }),
   );
   await expect(
-    getCommerceAuthorization("u", "client", "token"),
+    getCommerceAuthorization("u", "token"),
   ).rejects.toMatchObject({ status: 503 });
   fetch.mockResolvedValue(
     Response.json({
@@ -154,7 +144,7 @@ it("fails closed on network errors and mismatched subjects", async () => {
     }),
   );
   await expect(
-    getCommerceAuthorization("u", "client", "token"),
+    getCommerceAuthorization("u", "token"),
   ).rejects.toMatchObject({ status: 503 });
 });
 it("rejects an oversized response", async () => {
@@ -162,6 +152,6 @@ it("rejects an oversized response", async () => {
     new Response(" ".repeat(1024 * 1024 + 1)),
   );
   await expect(
-    getCommerceAuthorization("u", "client", "token"),
+    getCommerceAuthorization("u", "token"),
   ).rejects.toMatchObject({ status: 503 });
 });

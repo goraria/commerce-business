@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { rawCatalogQuery, rawRows, rawStorePermissionPredicate } from "@/models/index"
+import { rawRows } from "@/database"
+import { rawCatalogQuery, rawStorePermissionPredicate } from "@/models/index"
 import { merchantDetailSelections } from "@/schemas/merchant-detail";
 import type { Actor } from "@/utils/interface";
 import type { z } from "@gorth-com/structure/cores/zod";

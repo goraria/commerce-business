@@ -1,162 +1,118 @@
-import { sql } from "drizzle-orm"
+import { and, eq, ilike, sql } from "drizzle-orm"
 import { type Executor, database } from "@/database"
+import { merchantProfiles as merchants, storeProfiles as stores } from "@/database/schema"
 import { fail } from "@/lib/errors"
-import { rawRows, rawMerchantCommand, rawMerchantQuery, rawCheckStorePermission, rawScopedMerchantPredicate, rawStorePermissionPredicate } from "@/models/index"
+import { rawDatabaseColumns, rawMerchantCommand, rawMerchantQuery, rawCheckStorePermission, rawScopedMerchantPredicate, rawStorePermissionPredicate } from "@/models/index"
 import { assertExternalPermission, permitted } from "@/lib/auth/authorization"
 import { type Actor } from "@/utils/interface"
+import { businessKinds } from "@/utils/constant"
 import { type z } from "@gorth-com/structure/cores/zod"
 import { type merchantInput, type storeInput, type scopedPageInput } from "@/schemas/commerce"
 
-export async function rawCreateMerchant(
-  a: Actor,
-  p: z.infer<typeof merchantInput>,
-) {
-  assertExternalPermission(a.grants ?? [], p.ssoOrganizationId, undefined, [
-    "manage",
-  ]);
-  return database.transaction(
-    async (tx) =>
-      (
-        await rawRows(
-          sql`INSERT INTO commerce.merchant_profile(sso_organization_id,name,currency,business_kind) VALUES(${p.ssoOrganizationId}::uuid,${p.name},${p.currency},${p.businessKind ?? (a.application === "restaurant" ? "restaurant" : "retail")}) RETURNING *`,
-          tx,
-        )
-      )[0],
-  );
+export async function rawCreateMerchant(a: Actor, p: z.infer<typeof merchantInput>) {
+  assertExternalPermission(a.grants ?? [], p.ssoOrganizationId, undefined, ["manage"]);
+  const businessKind = p.businessKind ?? (a.application === "marketplace"
+    ? "retail"
+    : businessKinds.find((kind) => kind === a.application));
+  if (!businessKind) fail(422, "business_kind_required");
+  const [merchant] = await database.insert(merchants).values({
+    ssoOrganizationId: p.ssoOrganizationId, name: p.name, currency: p.currency,
+    businessKind,
+  }).returning(rawDatabaseColumns(merchants));
+  return merchant;
 }
 
-export async function rawListMerchant(
-  a: Actor,
-  query: { organizationId?: string; merchantId?: string } = {},
-) {
-  return rawRows(
-    sql`SELECT m.* FROM commerce.merchant_profile m WHERE ${rawScopedMerchantPredicate(a, sql`m.id`)} ${query.organizationId ? sql`AND m.sso_organization_id=${query.organizationId}::uuid` : sql``} ${query.merchantId ? sql`AND m.id=${query.merchantId}::uuid` : sql``} ORDER BY m.created_at,m.id LIMIT 100`,
-  );
+export function rawListMerchant(a: Actor, query: { organizationId?: string; merchantId?: string } = {}) {
+  return database.select(rawDatabaseColumns(merchants)).from(merchants).where(and(
+    rawScopedMerchantPredicate(a, sql`${merchants.id}`),
+    query.organizationId ? eq(merchants.ssoOrganizationId, query.organizationId) : undefined,
+    query.merchantId ? eq(merchants.id, query.merchantId) : undefined,
+  )).orderBy(merchants.createdAt, merchants.id).limit(100);
 }
 
-export async function rawEditMerchant(
-  a: Actor,
-  m: string,
-  p: z.infer<typeof merchantInput>,
-) {
+export async function rawEditMerchant(a: Actor, m: string, p: z.infer<typeof merchantInput>) {
   return rawMerchantCommand(a, m, [], async (tx) => {
     const old = await rawRequireMerchantProfileById(m, tx);
-    if (
-      old.currency !== p.currency ||
-      old.sso_organization_id !== p.ssoOrganizationId
-    )
+    if (old.currency !== p.currency || old.sso_organization_id !== p.ssoOrganizationId)
       fail(409, "merchant_identity_or_currency_immutable");
-    return (
-      await rawRows(
-        sql`UPDATE commerce.merchant_profile SET name=${p.name},business_kind=${p.businessKind ?? old.business_kind} WHERE id=${m}::uuid RETURNING *`,
-        tx,
-      )
-    )[0];
+    const [merchant] = await tx.update(merchants).set({
+      name: p.name, businessKind: p.businessKind ?? old.business_kind,
+    }).where(eq(merchants.id, m)).returning(rawDatabaseColumns(merchants));
+    return merchant;
   });
 }
 
-export async function rawCreateStore(
-  a: Actor,
-  m: string,
-  p: z.infer<typeof storeInput>,
-) {
+export async function rawCreateStore(a: Actor, m: string, p: z.infer<typeof storeInput>) {
   return rawMerchantCommand(a, m, [], async (tx) => {
     const profile = await rawRequireMerchantProfileById(m, tx);
-    if (
-      !(a.grants ?? []).some(
-        (g) =>
-          g.organizationId === profile.sso_organization_id &&
-          g.teamId === p.ssoTeamId &&
-          permitted(g, ["manage"]),
-      )
-    )
+    if (!(a.grants ?? []).some((g) =>
+      g.organizationId === profile.sso_organization_id && g.teamId === p.ssoTeamId && permitted(g, ["manage"])))
       fail(403, "sso_store_reference_proof_required");
-    return (
-      await rawRows(
-        sql`INSERT INTO commerce.store_profile(merchant_id,sso_team_id,business_kind,name,code,address,delivery_fee_minor) VALUES(${m}::uuid,${p.ssoTeamId}::uuid,${p.businessKind ?? profile.business_kind},${p.name},${p.code},${JSON.stringify(p.address)}::jsonb,${p.deliveryFeeMinor}) RETURNING *`,
-        tx,
-      )
-    )[0];
+    const [store] = await tx.insert(stores).values({
+      merchantId: m, ssoTeamId: p.ssoTeamId, businessKind: p.businessKind ?? profile.business_kind,
+      name: p.name, code: p.code, address: p.address, deliveryFeeMinor: p.deliveryFeeMinor,
+    }).returning(rawDatabaseColumns(stores));
+    return store;
   });
 }
 
-export async function rawEditStore(
-  a: Actor,
-  m: string,
-  id: string,
-  p: z.infer<typeof storeInput>,
-) {
+export async function rawEditStore(a: Actor, m: string, id: string, p: z.infer<typeof storeInput>) {
   return rawMerchantQuery(a, m, async (tx) => {
     const old = await rawCheckStorePermission(a, m, id, [], tx);
     if (old.sso_team_id !== p.ssoTeamId) fail(409, "store_identity_immutable");
-    return (
-      await rawRows(
-        sql`UPDATE commerce.store_profile SET business_kind=${p.businessKind ?? old.business_kind},name=${p.name},code=${p.code},address=${JSON.stringify(p.address)}::jsonb,delivery_fee_minor=${p.deliveryFeeMinor},updated_at=now() WHERE id=${id}::uuid AND merchant_id=${m}::uuid RETURNING *`,
-        tx,
-      )
-    )[0];
+    const [store] = await tx.update(stores).set({
+      businessKind: p.businessKind ?? old.business_kind, name: p.name, code: p.code,
+      address: p.address, deliveryFeeMinor: p.deliveryFeeMinor, updatedAt: sql`now()`,
+    }).where(and(eq(stores.id, id), eq(stores.merchantId, m))).returning(rawDatabaseColumns(stores));
+    return store;
   });
 }
 
-export async function rawListStore(
-  a: Actor,
-  m: string,
-  p: z.infer<typeof scopedPageInput>,
-) {
-  return rawMerchantQuery(a, m, (tx) =>
-    rawRows(
-      sql`SELECT s.id,s.merchant_id,s.sso_team_id,s.business_kind,s.name,s.code,s.address,s.delivery_fee_minor,s.active FROM commerce.store_profile s WHERE s.merchant_id=${m}::uuid AND s.active AND ${rawStorePermissionPredicate(a, sql`s.merchant_id`, sql`s.id`)} ${p.teamId ? sql`AND s.sso_team_id=${p.teamId}::uuid` : sql``} ${p.storeId ? sql`AND s.id=${p.storeId}::uuid` : sql``} AND s.name ILIKE ${"%" + p.q + "%"} ORDER BY s.id LIMIT ${p.limit} OFFSET ${p.offset}`,
-      tx,
-    ),
+export function rawListStore(a: Actor, m: string, p: z.infer<typeof scopedPageInput>) {
+  return rawMerchantQuery(a, m, async (tx) =>
+    tx.select({
+      id: stores.id, merchant_id: stores.merchantId, sso_team_id: stores.ssoTeamId, business_kind: stores.businessKind,
+      name: stores.name, code: stores.code, address: stores.address,
+      delivery_fee_minor: sql<string>`${stores.deliveryFeeMinor}::text`, active: stores.active,
+    }).from(stores).where(and(
+      eq(stores.merchantId, m), eq(stores.active, true),
+      rawStorePermissionPredicate(a, sql`${stores.merchantId}`, sql`${stores.id}`),
+      p.teamId ? eq(stores.ssoTeamId, p.teamId) : undefined,
+      p.storeId ? eq(stores.id, p.storeId) : undefined, ilike(stores.name, "%" + p.q + "%"),
+    )).orderBy(stores.id).limit(p.limit).offset(p.offset),
   );
 }
 
-export async function rawLinkMerchantIdentity(
-  id: string,
-  ssoOrganizationId: string,
-) {
+export async function rawLinkMerchantIdentity(id: string, ssoOrganizationId: string) {
   return database.transaction(async (tx) => {
-    const m = await rawRequireMerchantProfileById(id, tx, false);
-    if (m.sso_organization_id && m.sso_organization_id !== ssoOrganizationId)
+    const merchant = await rawRequireMerchantProfileById(id, tx, false);
+    if (merchant.sso_organization_id && merchant.sso_organization_id !== ssoOrganizationId)
       fail(409, "merchant_identity_immutable");
-    return (
-      await rawRows(
-        sql`UPDATE commerce.merchant_profile SET sso_organization_id=${ssoOrganizationId}::uuid WHERE id=${id}::uuid RETURNING id,sso_organization_id`,
-        tx,
-      )
-    )[0];
+    const [linked] = await tx.update(merchants).set({ ssoOrganizationId }).where(eq(merchants.id, id))
+      .returning({ id: merchants.id, sso_organization_id: merchants.ssoOrganizationId });
+    return linked;
   });
 }
 
-export async function rawLinkStoreIdentity(
-  m: string,
-  id: string,
-  ssoTeamId: string,
-) {
+export async function rawLinkStoreIdentity(m: string, id: string, ssoTeamId: string) {
   return database.transaction(async (tx) => {
-    const p = await rawRequireMerchantProfileById(m, tx, false);
-    if (!p.sso_organization_id) fail(409, "merchant_identity_not_linked");
-    const [old] = await rawRows(
-      sql`SELECT * FROM commerce.store_profile WHERE id=${id}::uuid AND merchant_id=${m}::uuid FOR UPDATE`,
-      tx,
-    );
+    const merchant = await rawRequireMerchantProfileById(m, tx, false);
+    if (!merchant.sso_organization_id) fail(409, "merchant_identity_not_linked");
+    const [old] = await tx.select({ ssoTeamId: stores.ssoTeamId }).from(stores)
+      .where(and(eq(stores.id, id), eq(stores.merchantId, m))).for("update");
     if (!old) fail(404, "store_not_found");
-    if (old.sso_team_id && old.sso_team_id !== ssoTeamId)
-      fail(409, "store_identity_immutable");
-    return (
-      await rawRows(
-        sql`UPDATE commerce.store_profile SET sso_team_id=${ssoTeamId}::uuid WHERE id=${id}::uuid RETURNING id,merchant_id,sso_team_id`,
-        tx,
-      )
-    )[0];
+    if (old.ssoTeamId && old.ssoTeamId !== ssoTeamId) fail(409, "store_identity_immutable");
+    const [linked] = await tx.update(stores).set({ ssoTeamId }).where(eq(stores.id, id))
+      .returning({ id: stores.id, merchant_id: stores.merchantId, sso_team_id: stores.ssoTeamId });
+    return linked;
   });
 }
 
 export async function rawRequireMerchantProfileById(id: string, tx: Executor, active = true) {
-  const [m] = await rawRows(
-    sql`SELECT * FROM commerce.merchant_profile WHERE id=${id}::uuid FOR UPDATE`,
-    tx,
-  );
-  if (!m || (active && m.status !== "active")) fail(404, "merchant_not_found");
-  return m;
+  const [merchant] = await tx.select({
+    ...rawDatabaseColumns(merchants), id: merchants.id, currency: merchants.currency, status: merchants.status,
+    business_kind: merchants.businessKind, sso_organization_id: merchants.ssoOrganizationId,
+  }).from(merchants).where(eq(merchants.id, id)).for("update");
+  if (!merchant || (active && merchant.status !== "active")) fail(404, "merchant_not_found");
+  return merchant;
 }

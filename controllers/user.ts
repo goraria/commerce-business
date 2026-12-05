@@ -1,4 +1,4 @@
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 import { getCurrentUser as getCurrentUserServices } from "@/services/user";
 import { actor } from "@/utils/controller";
 export async function actGetCurrentUser(event: Event) {

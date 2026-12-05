@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
 import { database } from "@/database";
-import { rawRows } from "@/models/index"
+import { rawRows } from "@/database"
 import { fail } from "@/lib/errors"
 import { rawClaimOutbox } from "@/services/maintenance";
 import { getStaffRecipients, deliverOutbox } from "@/services/outbox-transport";
 import { discoveryProduct, eventCapability } from "@/utils/outbox";
+import { businessKinds } from "@/utils/constant";
 import type { OutboxEvent, OutboxDelivery } from "@/schemas/outbox";
 
 async function orderForEvent(event: OutboxEvent) {
@@ -27,8 +28,9 @@ async function orderForEvent(event: OutboxEvent) {
 
 async function stageEvent(target: "notify" | "discovery", event: OutboxEvent) {
   const [merchant] = await rawRows(sql`SELECT business_kind,sso_organization_id,status FROM commerce.merchant_profile WHERE id=${event.merchant_id}::uuid`);
-  if (!merchant || !["retail", "restaurant"].includes(merchant.business_kind)) fail(503, "outbox_merchant_unavailable");
-  const application = merchant.business_kind === "restaurant" ? "restaurant" : "marketplace";
+  const businessKind = businessKinds.find((kind) => kind === merchant?.business_kind);
+  if (!merchant || !businessKind) fail(503, "outbox_merchant_unavailable");
+  const application = businessKind === "retail" ? "marketplace" : businessKind;
   const deliveries: Array<{ key: string; payload: Record<string, unknown> }> = [];
   if (target === "discovery" && event.type === "commerce.product.changed") {
     const [product] = await rawRows(sql`SELECT p.id,p.title,p.description,p.status,p.version,p.merchant_id,p.kind,m.status AS merchant_status FROM commerce.product p JOIN commerce.merchant_profile m ON m.id=p.merchant_id WHERE p.id=${event.resource_id}::uuid AND p.merchant_id=${event.merchant_id}::uuid`);

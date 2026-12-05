@@ -14,7 +14,7 @@ Ngày kiểm chứng: 2026-11-04. Phạm vi thay đổi: Commerce và phần API
 
 Commerce vẫn dùng `verifyAccessTokenRequest` của `better-auth/oauth2` với issuer, JWKS, audience, client, scope, thời hạn và loại token hiện có. Không phát session/token hoặc dựng giao thức xác thực mới.
 
-Sau bước xác minh, Commerce gọi **API mở rộng của Gorth tại SSO** `GET /external/organization/authorization`, gửi bearer đã có cùng `x-oauth-resource` và `x-oauth-client-id`. Đây không phải endpoint có sẵn của Better Auth. SSO xác minh bearer bằng module OAuth native, kiểm tra registry resource/client còn hoạt động và đọc membership hiện hành từ DB SSO.
+Sau bước xác minh, Commerce gọi **API mở rộng của Gorth tại SSO** `GET /external/organization/authorization` bằng `Authorization: Bearer`. SSO dùng Better Auth để xác minh token với danh sách audience Commerce đang bật, kiểm tra binding của client và resource đã xác minh, rồi đọc membership hiện hành từ DB SSO.
 
 Response gồm `subject`, `audience`, `authorization_details` với từng capability gắn `organization_id`, tùy chọn `team_id`, `locations` và `actions`. Đây là snapshot do API trả về, không giả định token hiện có chứa claim quyền này. Commerce chỉ gọi địa chỉ từ cấu hình server, không nhận URL tùy ý từ browser, không chuyển cookie, không theo redirect và không cache snapshot. Response được giới hạn kích thước; SSO lỗi, dữ liệu sai hoặc thiếu quyền đều từ chối.
 

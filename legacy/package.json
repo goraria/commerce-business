@@ -7,7 +7,7 @@
   "keywords": [],
   "author": "",
   "license": "GORTH",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "build": "tsc --noEmit && nitro build",
     "dev": "nitro dev --port 5059 --host 0.0.0.0",

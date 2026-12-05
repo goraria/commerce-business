@@ -1,6 +1,7 @@
-import { sql } from "drizzle-orm";
+import { and, eq, gt, ne, sql } from "drizzle-orm";
 import { database } from "@/database";
-import { rawRows, rawCheckStorePermission } from "@/models/index"
+import { fulfillments, fulfillmentItems, orderItems, orders } from "@/database/schema";
+import { rawDatabaseColumns, rawCheckStorePermission } from "@/models/index"
 import { fail } from "@/lib/errors"
 import { rawRequireOrderById } from "@/models/order"
 import { rawEmit } from "@/models/outbox"
@@ -14,15 +15,13 @@ export async function rawCreateFulfillment(
   p: z.infer<typeof fulfillmentInput>,
 ) {
   return database.transaction(async (tx) => {
-    const [h] = await rawRows(
-      sql`SELECT merchant_id,store_id FROM commerce."order" WHERE id=${id}::uuid`,
-      tx,
-    );
+    const [h] = await tx.select({ merchantId: orders.merchantId, storeId: orders.storeId })
+      .from(orders).where(eq(orders.id, id));
     if (!h) fail(404, "order_not_found");
     await rawCheckStorePermission(
       a,
-      h.merchant_id,
-      h.store_id,
+      h.merchantId,
+      h.storeId,
       ["fulfillment"],
       tx,
     );
@@ -33,29 +32,20 @@ export async function rawCreateFulfillment(
     )
       fail(409, "order_not_fulfillable");
     for (const line of p.items) {
-      const [item] = await rawRows(
-        sql`SELECT * FROM commerce.order_item WHERE id=${line.itemId}::uuid AND order_id=${id}::uuid`,
-        tx,
-      );
+      const [item] = await tx.select({ quantity: orderItems.quantity }).from(orderItems)
+        .where(and(eq(orderItems.id, line.itemId), eq(orderItems.orderId, id)));
       if (!item) fail(404, "item_not_found");
-      const [allocated] = await rawRows(
-        sql`SELECT coalesce(sum(fi.quantity),0)::int AS quantity FROM commerce.fulfillment_item fi JOIN commerce.fulfillment f ON f.id=fi.fulfillment_id WHERE fi.item_id=${line.itemId}::uuid AND f.status<>'cancelled'`,
-        tx,
-      );
+      const [allocated] = await tx.select({ quantity: sql<number>`coalesce(sum(${fulfillmentItems.quantity}),0)::int` })
+        .from(fulfillmentItems).innerJoin(fulfillments, eq(fulfillments.id, fulfillmentItems.fulfillmentId))
+        .where(and(eq(fulfillmentItems.itemId, line.itemId), ne(fulfillments.status, "cancelled")));
       if (allocated!.quantity + line.quantity > item.quantity)
         fail(409, "fulfillment_quantity_exceeded");
     }
-    const [f] = await rawRows(
-      sql`INSERT INTO commerce.fulfillment(order_id,carrier,tracking_code) VALUES(${id}::uuid,${p.carrier ?? null},${p.trackingCode ?? null}) RETURNING *`,
-      tx,
-    );
+    const [f] = await tx.insert(fulfillments).values({ orderId: id, carrier: p.carrier ?? null, trackingCode: p.trackingCode ?? null })
+      .returning({ ...rawDatabaseColumns(fulfillments), id: fulfillments.id });
     for (const line of p.items)
-      await tx.execute(
-        sql`INSERT INTO commerce.fulfillment_item(fulfillment_id,item_id,quantity) VALUES(${f!.id}::uuid,${line.itemId}::uuid,${line.quantity})`,
-      );
-    await tx.execute(
-      sql`UPDATE commerce."order" SET status='processing',version=version+1 WHERE id=${id}::uuid`,
-    );
+      await tx.insert(fulfillmentItems).values({ fulfillmentId: f!.id, itemId: line.itemId, quantity: line.quantity });
+    await tx.update(orders).set({ status: "processing", version: sql`${orders.version}+1` }).where(eq(orders.id, id));
     await rawStatusEvent(tx, id, "processing", a.id);
     await rawEmit(tx, o.merchant_id, "commerce.fulfillment.created", f!.id);
     return f;
@@ -67,23 +57,18 @@ export async function rawUpdateTracking(
   p: z.infer<typeof trackingInput>,
 ) {
   return database.transaction(async (tx) => {
-    const [h] = await rawRows(
-      sql`SELECT f.order_id,o.merchant_id,o.store_id FROM commerce.fulfillment f JOIN commerce."order" o ON o.id=f.order_id WHERE f.id=${id}::uuid`,
-      tx,
-    );
+    const [h] = await tx.select({ orderId: fulfillments.orderId, merchantId: orders.merchantId, storeId: orders.storeId })
+      .from(fulfillments).innerJoin(orders, eq(orders.id, fulfillments.orderId)).where(eq(fulfillments.id, id));
     if (!h) fail(404, "fulfillment_not_found");
     await rawCheckStorePermission(
       a,
-      h.merchant_id,
-      h.store_id,
+      h.merchantId,
+      h.storeId,
       ["fulfillment"],
       tx,
     );
-    await rawRequireOrderById(h.order_id, tx);
-    const [f] = await rawRows(
-      sql`SELECT * FROM commerce.fulfillment WHERE id=${id}::uuid FOR UPDATE`,
-      tx,
-    );
+    await rawRequireOrderById(h.orderId, tx);
+    const [f] = await tx.select().from(fulfillments).where(eq(fulfillments.id, id)).for("update");
     if (f!.version !== p.version) fail(409, "version_conflict");
     if (!(
       (f!.status === "packing" &&
@@ -96,21 +81,20 @@ export async function rawUpdateTracking(
       at: new Date().toISOString(),
       actorId: a.id,
     };
-    const [result] = await rawRows(
-      sql`UPDATE commerce.fulfillment SET status=${p.status},carrier=${p.carrier ?? f!.carrier},tracking_code=${p.trackingCode ?? f!.tracking_code},events=events||${JSON.stringify([event])}::jsonb,version=version+1 WHERE id=${id}::uuid RETURNING *`,
-      tx,
-    );
-    const missing = await rawRows(
-      sql`SELECT oi.id FROM commerce.order_item oi WHERE oi.order_id=${h.order_id}::uuid AND oi.quantity>(SELECT coalesce(sum(fi.quantity),0) FROM commerce.fulfillment_item fi JOIN commerce.fulfillment ff ON ff.id=fi.fulfillment_id WHERE fi.item_id=oi.id AND ff.status='delivered')`,
-      tx,
-    );
+    const [result] = await tx.update(fulfillments).set({
+      status: p.status, carrier: p.carrier ?? f!.carrier, trackingCode: p.trackingCode ?? f!.trackingCode,
+      events: sql`${fulfillments.events} || ${JSON.stringify([event])}::jsonb`, version: sql`${fulfillments.version}+1`,
+    }).where(eq(fulfillments.id, id)).returning(rawDatabaseColumns(fulfillments));
+    const delivered = tx.select({ total: sql<number>`coalesce(sum(${fulfillmentItems.quantity}),0)` })
+      .from(fulfillmentItems).innerJoin(fulfillments, eq(fulfillments.id, fulfillmentItems.fulfillmentId))
+      .where(and(eq(fulfillmentItems.itemId, orderItems.id), eq(fulfillments.status, "delivered")));
+    const missing = await tx.select({ id: orderItems.id }).from(orderItems)
+      .where(and(eq(orderItems.orderId, h.orderId), gt(orderItems.quantity, sql`(${delivered})`))).limit(1);
     if (!missing.length) {
-      await tx.execute(
-        sql`UPDATE commerce."order" SET status='completed',version=version+1 WHERE id=${h.order_id}::uuid`,
-      );
-      await rawStatusEvent(tx, h.order_id, "completed", a.id);
+      await tx.update(orders).set({ status: "completed", version: sql`${orders.version}+1` }).where(eq(orders.id, h.orderId));
+      await rawStatusEvent(tx, h.orderId, "completed", a.id);
     }
-    await rawEmit(tx, h.merchant_id, "commerce.fulfillment." + p.status, id);
+    await rawEmit(tx, h.merchantId, "commerce.fulfillment." + p.status, id);
     return result;
   });
 }

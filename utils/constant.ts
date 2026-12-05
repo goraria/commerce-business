@@ -1,3 +1,2 @@
-export const applicationNamespaces = ["marketplace", "restaurant"] as const;
-
-export type Application = (typeof applicationNamespaces)[number];
+export const businessKinds = ["retail", "restaurant", "hospitality"] as const;
+export type BusinessKind = (typeof businessKinds)[number];

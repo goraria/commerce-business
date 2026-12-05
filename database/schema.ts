@@ -1,5 +1,4 @@
 import {
-  pgSchema,
   uuid,
   text,
   timestamp,
@@ -15,14 +14,21 @@ import {
   foreignKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-const c = pgSchema("commerce");
+import { commerceSchema as c } from "./namespace";
+export { commerceSchema } from "./namespace";
 export const rateLimit = c.table("rate_limit", {
   id: uuid("id").primaryKey().defaultRandom(),
   key: text("key").notNull().unique(),
   count: integer("count").notNull(),
   lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
-export const importReceipts=c.table('import_receipt',{sourceHash:text('source_hash').primaryKey(),summary:jsonb('summary').notNull(),createdAt:timestamp('created_at',{withTimezone:true}).notNull().defaultNow()});
+export const importReceipts = c.table("import_receipt", {
+  sourceHash: text("source_hash").primaryKey(),
+  summary: jsonb("summary").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 const id = () => uuid("id").primaryKey().defaultRandom();
 const created = () =>
   timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -39,14 +45,53 @@ export const users = c.table("user", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   createdAt: created(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
-export const merchantProfiles=c.table("merchant_profile",{
- id:id(),ssoOrganizationId:uuid("sso_organization_id").unique(),name:text("name").notNull(),businessKind:text("business_kind").notNull().default("retail"),currency:text("currency").notNull(),status:text("status").notNull().default("active"),createdAt:created(),
-});
-export const storeProfiles=c.table("store_profile",{
- id:id(),merchantId:uuid("merchant_id").notNull().references(()=>merchantProfiles.id,{onDelete:"cascade"}),businessKind:text("business_kind").notNull().default("retail"),ssoTeamId:uuid("sso_team_id").unique(),name:text("name").notNull(),code:text("code").notNull(),address:jsonb("address").notNull().default({}),deliveryFeeMinor:money("delivery_fee_minor").notNull().default(0),active:boolean("active").notNull().default(true),createdAt:created(),updatedAt:timestamp("updated_at",{withTimezone:true}).defaultNow(),
-},t=>[unique().on(t.merchantId,t.code),check("store_business_kind_check",sql`${t.businessKind} IN('retail','restaurant')`)]);
+export const merchantProfiles = c.table(
+  "merchant_profile",
+  {
+    id: id(),
+    ssoOrganizationId: uuid("sso_organization_id").unique(),
+    name: text("name").notNull(),
+    businessKind: text("business_kind").notNull().default("retail"),
+    currency: text("currency").notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: created(),
+  },
+  (t) => [
+    check(
+      "merchant_profile_business_kind_check",
+      sql`${t.businessKind} IN('retail','restaurant','hospitality')`,
+    ),
+  ],
+);
+export const storeProfiles = c.table(
+  "store_profile",
+  {
+    id: id(),
+    merchantId: uuid("merchant_id")
+      .notNull()
+      .references(() => merchantProfiles.id, { onDelete: "cascade" }),
+    businessKind: text("business_kind").notNull().default("retail"),
+    ssoTeamId: uuid("sso_team_id").unique(),
+    name: text("name").notNull(),
+    code: text("code").notNull(),
+    address: jsonb("address").notNull().default({}),
+    deliveryFeeMinor: money("delivery_fee_minor").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [
+    unique().on(t.merchantId, t.code),
+    check(
+      "store_business_kind_check",
+      sql`${t.businessKind} IN('retail','restaurant','hospitality')`,
+    ),
+  ],
+);
 export const customers = c.table("customer", {
   id: id(),
   userId: uuid("user_id")
@@ -114,8 +159,8 @@ export const products = c.table(
       .references(() => merchantProfiles.id, { onDelete: "cascade" }),
     categoryId: uuid("category_id"),
     title: text("title").notNull(),
-    slug:text('slug').unique(),
-    creationFingerprint:text('creation_fingerprint'),
+    slug: text("slug").unique(),
+    creationFingerprint: text("creation_fingerprint"),
     description: text("description").notNull().default(""),
     kind: text("kind").notNull(),
     status: text("status").notNull().default("draft"),
@@ -293,8 +338,9 @@ export const orders = c.table(
     status: text("status").notNull().default("awaiting_payment"),
     paymentStatus: text("payment_status").notNull().default("unpaid"),
     refundReference: text("refund_reference").unique(),
-    refundedMinor: money('refunded_minor').notNull().default(0),
-    note:text('note'),cancellationReason:text('cancellation_reason'),
+    refundedMinor: money("refunded_minor").notNull().default(0),
+    note: text("note"),
+    cancellationReason: text("cancellation_reason"),
     subtotalMinor: money("subtotal_minor").notNull(),
     discountMinor: money("discount_minor").notNull(),
     taxMinor: money("tax_minor").notNull(),
@@ -443,37 +489,178 @@ export const eventDeliveries = c.table(
   },
   (t) => [primaryKey({ columns: [t.consumer, t.eventId] })],
 );
-export const outboxDeliveries = c.table("outbox_delivery", {
-  id: id(),
-  eventId: uuid("event_id").notNull().references(() => outbox.id, { onDelete: "cascade" }),
-  target: text("target").notNull(),
-  application: text("application").notNull(),
-  destinationKey: text("destination_key").notNull(),
-  payload: jsonb("payload").notNull(),
-  attempts: integer("attempts").notNull().default(0),
-  availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
-  leaseToken: uuid("lease_token"),
-  leaseUntil: timestamp("lease_until", { withTimezone: true }),
-  deliveredAt: timestamp("delivered_at", { withTimezone: true }),
-}, table => [
-  unique().on(table.eventId, table.target, table.destinationKey),
-  check("outbox_delivery_target_check", sql`${table.target} IN ('notify','discovery')`),
-  check("outbox_delivery_application_check", sql`${table.application} IN ('marketplace','restaurant')`),
-  index("commerce_outbox_delivery_due_idx").on(table.availableAt, table.id).where(sql`${table.deliveredAt} IS NULL`),
-]);
-export const suppliers=c.table("supplier",{
- // Supplier contacts belong to Commerce, not to the Restaurant identity model.
- id:id(),merchantId:uuid("merchant_id").notNull().references(()=>merchantProfiles.id),name:text().notNull(),contact:text().notNull().default(""),email:text(),phone:text(),address:text().notNull().default(""),active:boolean().notNull().default(true),version:integer().notNull().default(1)
-},t=>[index("commerce_supplier_merchant_idx").on(t.merchantId,t.id),check("supplier_version_check",sql`${t.version}>0`)]);
-export const purchases=c.table("purchase",{
- id:id(),merchantId:uuid("merchant_id").notNull().references(()=>merchantProfiles.id),supplierId:uuid("supplier_id").notNull().references(()=>suppliers.id),warehouseId:uuid("warehouse_id").notNull().references(()=>warehouses.id),status:text().notNull().default("draft"),currency:text().notNull(),totalMinor:money("total_minor").notNull(),note:text().notNull().default(""),commandKey:text("command_key").notNull(),fingerprint:text().notNull(),createdAt:created(),version:integer().notNull().default(1)
-},t=>[unique().on(t.merchantId,t.commandKey),check("purchase_status_check",sql`${t.status} IN('draft','sent','received','cancelled')`),check("purchase_total_check",sql`${t.totalMinor} BETWEEN 0 AND 1000000000000`),check("purchase_version_check",sql`${t.version}>0`)]);
-export const purchaseItems=c.table("purchase_item",{
- id:id(),purchaseId:uuid("purchase_id").notNull().references(()=>purchases.id,{onDelete:"cascade"}),variantId:uuid("variant_id").notNull().references(()=>variants.id),quantity:integer().notNull(),unitCostMinor:money("unit_cost_minor").notNull()
-},t=>[unique().on(t.purchaseId,t.variantId),check("purchase_item_quantity_check",sql`${t.quantity} BETWEEN 1 AND 1000000`),check("purchase_item_cost_check",sql`${t.unitCostMinor} BETWEEN 0 AND 1000000000000`)]);
-export const loyaltyPrograms=c.table("loyalty_program",{
- merchantId:uuid("merchant_id").primaryKey().references(()=>merchantProfiles.id,{onDelete:"cascade"}),name:text().notNull(),spendMinorPerPoint:money("spend_minor_per_point").notNull(),rewardPoints:integer("reward_points").notNull(),rewardLabel:text("reward_label").notNull(),active:boolean().notNull().default(true),startsAt:timestamp("starts_at",{withTimezone:true}).notNull().defaultNow(),version:integer().notNull().default(1)
-},t=>[check("loyalty_rate_check",sql`${t.spendMinorPerPoint} BETWEEN 1 AND 1000000000000`),check("loyalty_reward_points_check",sql`${t.rewardPoints} BETWEEN 1 AND 1000000000`),check("loyalty_program_version_check",sql`${t.version}>0`)]);
-export const loyaltyRewards=c.table("loyalty_reward",{
- id:id(),merchantId:uuid("merchant_id").notNull().references(()=>merchantProfiles.id,{onDelete:"cascade"}),customerId:uuid("customer_id").notNull().references(()=>customers.id),points:integer().notNull(),label:text().notNull(),status:text().notNull().default("pending"),commandKey:text("command_key").notNull(),createdAt:created(),version:integer().notNull().default(1)
-},t=>[unique().on(t.merchantId,t.customerId,t.commandKey),index("commerce_loyalty_reward_customer_idx").on(t.merchantId,t.customerId),check("loyalty_points_check",sql`${t.points}>0`),check("loyalty_reward_status_check",sql`${t.status} IN('pending','fulfilled','cancelled')`),check("loyalty_reward_version_check",sql`${t.version}>0`)]);
+export const outboxDeliveries = c.table(
+  "outbox_delivery",
+  {
+    id: id(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => outbox.id, { onDelete: "cascade" }),
+    target: text("target").notNull(),
+    application: text("application").notNull(),
+    destinationKey: text("destination_key").notNull(),
+    payload: jsonb("payload").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    availableAt: timestamp("available_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    leaseToken: uuid("lease_token"),
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique().on(table.eventId, table.target, table.destinationKey),
+    check(
+      "outbox_delivery_target_check",
+      sql`${table.target} IN ('notify','discovery')`,
+    ),
+    check(
+      "outbox_delivery_application_check",
+      sql`${table.application} IN ('marketplace','restaurant','hospitality')`,
+    ),
+    index("commerce_outbox_delivery_due_idx")
+      .on(table.availableAt, table.id)
+      .where(sql`${table.deliveredAt} IS NULL`),
+  ],
+);
+export const suppliers = c.table(
+  "supplier",
+  {
+    // Supplier contacts belong to Commerce, not to the Restaurant identity model.
+    id: id(),
+    merchantId: uuid("merchant_id")
+      .notNull()
+      .references(() => merchantProfiles.id),
+    name: text().notNull(),
+    contact: text().notNull().default(""),
+    email: text(),
+    phone: text(),
+    address: text().notNull().default(""),
+    active: boolean().notNull().default(true),
+    version: integer().notNull().default(1),
+  },
+  (t) => [
+    index("commerce_supplier_merchant_idx").on(t.merchantId, t.id),
+    check("supplier_version_check", sql`${t.version}>0`),
+  ],
+);
+export const purchases = c.table(
+  "purchase",
+  {
+    id: id(),
+    merchantId: uuid("merchant_id")
+      .notNull()
+      .references(() => merchantProfiles.id),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    warehouseId: uuid("warehouse_id")
+      .notNull()
+      .references(() => warehouses.id),
+    status: text().notNull().default("draft"),
+    currency: text().notNull(),
+    totalMinor: money("total_minor").notNull(),
+    note: text().notNull().default(""),
+    commandKey: text("command_key").notNull(),
+    fingerprint: text().notNull(),
+    createdAt: created(),
+    version: integer().notNull().default(1),
+  },
+  (t) => [
+    unique().on(t.merchantId, t.commandKey),
+    check(
+      "purchase_status_check",
+      sql`${t.status} IN('draft','sent','received','cancelled')`,
+    ),
+    check(
+      "purchase_total_check",
+      sql`${t.totalMinor} BETWEEN 0 AND 1000000000000`,
+    ),
+    check("purchase_version_check", sql`${t.version}>0`),
+  ],
+);
+export const purchaseItems = c.table(
+  "purchase_item",
+  {
+    id: id(),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => purchases.id, { onDelete: "cascade" }),
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => variants.id),
+    quantity: integer().notNull(),
+    unitCostMinor: money("unit_cost_minor").notNull(),
+  },
+  (t) => [
+    unique().on(t.purchaseId, t.variantId),
+    check(
+      "purchase_item_quantity_check",
+      sql`${t.quantity} BETWEEN 1 AND 1000000`,
+    ),
+    check(
+      "purchase_item_cost_check",
+      sql`${t.unitCostMinor} BETWEEN 0 AND 1000000000000`,
+    ),
+  ],
+);
+export const loyaltyPrograms = c.table(
+  "loyalty_program",
+  {
+    merchantId: uuid("merchant_id")
+      .primaryKey()
+      .references(() => merchantProfiles.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    spendMinorPerPoint: money("spend_minor_per_point").notNull(),
+    rewardPoints: integer("reward_points").notNull(),
+    rewardLabel: text("reward_label").notNull(),
+    active: boolean().notNull().default(true),
+    startsAt: timestamp("starts_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    version: integer().notNull().default(1),
+  },
+  (t) => [
+    check(
+      "loyalty_rate_check",
+      sql`${t.spendMinorPerPoint} BETWEEN 1 AND 1000000000000`,
+    ),
+    check(
+      "loyalty_reward_points_check",
+      sql`${t.rewardPoints} BETWEEN 1 AND 1000000000`,
+    ),
+    check("loyalty_program_version_check", sql`${t.version}>0`),
+  ],
+);
+export const loyaltyRewards = c.table(
+  "loyalty_reward",
+  {
+    id: id(),
+    merchantId: uuid("merchant_id")
+      .notNull()
+      .references(() => merchantProfiles.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    points: integer().notNull(),
+    label: text().notNull(),
+    status: text().notNull().default("pending"),
+    commandKey: text("command_key").notNull(),
+    createdAt: created(),
+    version: integer().notNull().default(1),
+  },
+  (t) => [
+    unique().on(t.merchantId, t.customerId, t.commandKey),
+    index("commerce_loyalty_reward_customer_idx").on(
+      t.merchantId,
+      t.customerId,
+    ),
+    check("loyalty_points_check", sql`${t.points}>0`),
+    check(
+      "loyalty_reward_status_check",
+      sql`${t.status} IN('pending','fulfilled','cancelled')`,
+    ),
+    check("loyalty_reward_version_check", sql`${t.version}>0`),
+  ],
+);
+export { platformApplication } from "@/database/platform-application";

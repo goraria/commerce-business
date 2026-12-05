@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { database } from "@/database";
-import { rawRows } from "@/models/index"
+import { rawRows } from "@/database"
 import { rawRequireMerchantProfileById } from "@/models/merchant-profile"
 import { rawRequireOrderById } from "@/models/order"
 import { fail } from "@/lib/errors"

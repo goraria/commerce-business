@@ -4,7 +4,8 @@ import { database, pool } from "@/database";
 import * as merchant from "@/models/merchant-profile";
 import * as inventory from "@/services/inventory";
 import { setState } from "@/services/state";
-import { rawCheckStorePermission, rawRows } from "@/models/index"
+import { rawRows } from "@/database"
+import { rawCheckStorePermission } from "@/models/index"
 import { storeInput, pageInput } from "@/schemas/commerce";
 import type { Actor } from "@/utils/interface";
 const org = crypto.randomUUID(),

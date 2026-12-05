@@ -1,4 +1,5 @@
 import { z } from "@gorth-com/structure/cores/zod";
+import type { BusinessKind } from "@/utils/constant";
 
 export const recipientResponse = z.object({
   recipients: z
@@ -26,6 +27,6 @@ export interface OutboxEvent {
 export interface OutboxDelivery {
   id: string;
   target: "notify" | "discovery";
-  application: "marketplace" | "restaurant";
+  application: Exclude<BusinessKind, "retail"> | "marketplace";
   payload: Record<string, unknown>;
 }

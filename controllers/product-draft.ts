@@ -1,4 +1,4 @@
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 import { actor, param, body } from "@/utils/controller";
 import { productDraftInput } from "@/schemas/product-draft";
 import { rawCreateProductDraft as createProductDraftServices } from "@/models/product"

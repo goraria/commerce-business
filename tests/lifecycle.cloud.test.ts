@@ -5,13 +5,18 @@ import {
   exportJWK,
   SignJWT,
 } from "@gorth-com/structure/cores/jose";
-vi.mock("@/modules/structure/sso-directory", () => ({
-  requireServiceMachineBinding: async (_service: string, _audience: string, id: string) => {
-    if (id !== "payment-backend") throw new Error("unlinked machine fixture");
+vi.mock("@/lib/auth/platform-application", () => ({
+  getPlatformClient: async (id: string) => {
+    if (id === "payment-backend") {
+      return { application: null, userEnabled: false, machineEnabled: true };
+    }
+    const application = id === "gorth-online-marketplace-solution" ? "marketplace"
+      : id === "gorth-restaurant-chain-management-system" ? "restaurant" : undefined;
+    return application && { application, userEnabled: true, machineEnabled: false };
   },
-  getServiceClientApplication: async (_service: string, _audience: string, id: string) =>
-    id === "gorth-online-marketplace-solution" ? "marketplace"
-      : id === "gorth-restaurant-chain-management-system" ? "restaurant" : undefined,
+  getPlatformServiceOrigin: async () => "https://commerce.test",
+}));
+vi.mock("@/lib/auth/sso-directory", () => ({
   getServiceOrigin: async (key: string) => {
     const origins: Record<string, string> = {
       commerce: "https://commerce.test",
@@ -37,7 +42,7 @@ vi.mock("@/utils/environment", async (original) => ({
   mediaUrl: "https://media.fixture.test",
 }));
 import { database, pool } from "@/database";
-import { rawRows } from "@/models/index"
+import { rawRows } from "@/database"
 import {
   merchant,
   authority,
@@ -99,7 +104,7 @@ async function token(a: Actor, override: Record<string, unknown> = {}) {
     iss: "https://commerce-sso.test/auth",
     aud: "https://commerce.test",
     sub: a.subject,
-    client_id:
+    azp:
       a.application === "restaurant"
         ? "gorth-restaurant-chain-management-system"
         : "gorth-online-marketplace-solution",
@@ -974,7 +979,7 @@ it("blocks user tokens from payment confirmation and accepts only machine-shaped
   expect(r.status).toBe(403);
   const t = await token(buyer, {
     sub: "payment-backend",
-    client_id: "payment-backend",
+    azp: "payment-backend",
     scope: "commerce:payment:sync",
   });
   await expect(
@@ -1037,9 +1042,9 @@ it("refreshes SSO identity fields without granting the SSO role merchant permiss
   expect(r.status).toBe(403);
 });
 it.each([
-  { client_id: "foreign-client" },
+  { azp: "foreign-client" },
   { status: "suspended" },
-  { sub: "machine", client_id: "machine", scope: "marketplace:read" },
+  { sub: "machine", azp: "machine", scope: "marketplace:read" },
   { iat: 1, exp: 9999999999 },
 ])("rejects invalid identity or token lifetime %j", async (override) => {
   expect(

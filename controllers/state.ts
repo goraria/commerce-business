@@ -1,4 +1,4 @@
-import type { Event } from "@/utils/interface";
+import type { Event } from "@/modules/utils/interface";
 import { setState as setStateServices } from "@/services/state";
 import { actor, param, body } from "@/utils/controller";
 import { stateInput, stateResourceInput } from "@/schemas/commerce";

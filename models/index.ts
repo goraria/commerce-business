@@ -1,16 +1,18 @@
-import { sql, type SQL } from "drizzle-orm"
+import { and, eq, exists, getColumns, or, sql, type SQL } from "drizzle-orm"
+import { alias, type AnyPgTable, type PgColumn } from "drizzle-orm/pg-core"
 import { database, type Executor, type Transaction } from "@/database"
+import { customers, merchantProfiles, storeProfiles, warehouses } from "@/database/schema"
 import { fail } from "@/lib/errors"
 import { type Actor } from "@/utils/interface"
 import { createHash } from "node:crypto"
 import { permitted, permissionActions, assertExternalPermission } from "@/lib/auth/authorization"
 import { rawRequireMerchantProfileById } from "@/models/merchant-profile"
 
-export async function rawRows<T = Record<string, any>>(
-  query: SQL,
-  tx: Executor = database,
-): Promise<T[]> {
-  return (await tx.execute(query)).rows as T[];
+export function rawDatabaseColumns(table: AnyPgTable): Record<string, PgColumn | SQL> {
+  return Object.fromEntries(Object.values(getColumns(table)).map((column) => [
+    column.name,
+    column.getSQLType() === "bigint" ? sql<string | null>`${column}::text` : column,
+  ]));
 }
 
 export function rawFingerprint(value: unknown) {
@@ -31,13 +33,18 @@ function grantPredicate(
       (scope !== "merchant" || !g.teamId),
   );
   if (!grants.length) return sql`false`;
-  return sql`(${sql.join(
-    grants.map(
-      (g) =>
-        sql`(EXISTS(SELECT 1 FROM commerce.merchant_profile ap WHERE ap.id=${merchant} AND ap.sso_organization_id=${g.organizationId}::uuid) ${g.teamId ? (store ? sql`AND EXISTS(SELECT 1 FROM commerce.store_profile sp WHERE sp.id=${store} AND sp.merchant_id=${merchant} AND sp.sso_team_id=${g.teamId}::uuid AND sp.active)` : sql`AND EXISTS(SELECT 1 FROM commerce.store_profile sp WHERE sp.merchant_id=${merchant} AND sp.sso_team_id=${g.teamId}::uuid AND sp.active)`) : sql``})`,
-    ),
-    sql` OR `,
-  )} )`;
+  const profile = alias(merchantProfiles, "permission_merchant");
+  const branch = alias(storeProfiles, "permission_store");
+  return or(...grants.map((grant) => {
+    const organization = database.select({ id: profile.id }).from(profile).where(and(
+      eq(profile.id, merchant), eq(profile.ssoOrganizationId, grant.organizationId),
+    ));
+    const team = grant.teamId ? database.select({ id: branch.id }).from(branch).where(and(
+      store ? eq(branch.id, store) : undefined, eq(branch.merchantId, merchant),
+      eq(branch.ssoTeamId, grant.teamId), eq(branch.active, true),
+    )) : undefined;
+    return and(exists(organization), team ? exists(team) : undefined);
+  }))!;
 }
 
 export function rawMerchantPermissionPredicate(
@@ -68,10 +75,8 @@ export function rawScopedMerchantPredicate(
 export async function rawCheckMerchantRead(a: Actor, id: string, tx: Executor) {
   const m = await rawRequireMerchantProfileById(id, tx);
   if (!m.sso_organization_id) fail(409, "merchant_identity_not_linked");
-  const [allowed] = await rawRows(
-    sql`SELECT 1 WHERE ${rawScopedMerchantPredicate(a, sql`${id}::uuid`)}`,
-    tx,
-  );
+  const [allowed] = await tx.select({ permitted: sql`1` }).from(sql`(values (1)) as permission_scope(value)`)
+    .where(rawScopedMerchantPredicate(a, sql`${id}::uuid`));
   if (!allowed) fail(403, "sso_authorization_required");
   return m;
 }
@@ -102,10 +107,10 @@ export async function rawCheckStorePermission(
   active = true,
 ) {
   const merchant = await rawRequireMerchantProfileById(m, tx);
-  const [store] = await rawRows(
-    sql`SELECT * FROM commerce.store_profile WHERE id=${id}::uuid AND merchant_id=${m}::uuid`,
-    tx,
-  );
+  const [store] = await tx.select({
+    ...rawDatabaseColumns(storeProfiles), active: storeProfiles.active,
+    sso_team_id: storeProfiles.ssoTeamId, business_kind: storeProfiles.businessKind,
+  }).from(storeProfiles).where(and(eq(storeProfiles.id, id), eq(storeProfiles.merchantId, m)));
   if (!store) fail(404, "store_not_found");
   if (!merchant.sso_organization_id || !store.sso_team_id)
     fail(409, "store_identity_not_linked");
@@ -126,10 +131,8 @@ export async function rawCheckWarehousePermission(
   capabilities: readonly string[],
   tx: Executor,
 ) {
-  const [w] = await rawRows<{ id: string; store_id: string; active: boolean }>(
-    sql`SELECT id,store_id,active FROM commerce.warehouse WHERE id=${id}::uuid AND merchant_id=${m}::uuid`,
-    tx,
-  );
+  const [w] = await tx.select({ id: warehouses.id, store_id: warehouses.storeId, active: warehouses.active })
+    .from(warehouses).where(and(eq(warehouses.id, id), eq(warehouses.merchantId, m)));
   if (!w) fail(404, "warehouse_not_found");
   await rawCheckStorePermission(a, m, w.store_id, capabilities, tx);
   return w;
@@ -165,10 +168,8 @@ export async function rawCatalogQuery<T>(
   action: (tx: Transaction) => Promise<T>,
 ) {
   return rawMerchantQuery(a, m, async (tx) => {
-    const [r] = await rawRows(
-      sql`SELECT 1 WHERE ${rawScopedMerchantPredicate(a, sql`${m}::uuid`, capabilities)}`,
-      tx,
-    );
+    const [r] = await tx.select({ permitted: sql`1` }).from(sql`(values (1)) as permission_scope(value)`)
+      .where(rawScopedMerchantPredicate(a, sql`${m}::uuid`, capabilities));
     if (!r) fail(403, "sso_authorization_required");
     return action(tx);
   });
@@ -179,10 +180,7 @@ export async function rawCheckOrderRead(
   o: Record<string, any>,
   tx: Executor,
 ) {
-  const [c] = await rawRows(
-    sql`SELECT user_id FROM commerce.customer WHERE id=${o.customer_id}::uuid`,
-    tx,
-  );
+  const [c] = await tx.select({ user_id: customers.userId }).from(customers).where(eq(customers.id, o.customer_id));
   if (c?.user_id !== actor.id)
     await rawCheckStorePermission(
       actor,

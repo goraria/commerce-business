@@ -1,5 +1,5 @@
-import type { Binding, Event } from "@/utils/interface";
-import { createHonoRequestGuard } from "@/modules/principle/request-guard";
+import type { Binding, Event } from "@/modules/utils/interface";
+import { createHonoRequestGuard } from "@gorth-com/principle/modules/http/request-guard";
 import type { MiddlewareHandler } from "hono";
 
 import {
@@ -9,8 +9,7 @@ import {
 import { getServiceUser } from "@/services/auth-user";
 import { getCommerceAuthorization } from "@/services/sso-access";
 export function requireAuth(access: "read" | "write" = "read"): MiddlewareHandler<Binding> {
-  return createHonoRequestGuard<NonNullable<Event["var"]["actor"]>
-  >({
+  return createHonoRequestGuard<NonNullable<Event["var"]["actor"]>, Binding>({
     async verify(request) {
       const v = await verifyCommerceRequest(request, access);
       const u = await getServiceUser(v.subject, v.token);
@@ -18,7 +17,7 @@ export function requireAuth(access: "read" | "write" = "read"): MiddlewareHandle
         id: u.id,
         subject: v.subject,
         application: v.application!,
-        grants: await getCommerceAuthorization(v.subject, v.clientId, v.token),
+        grants: await getCommerceAuthorization(v.subject, v.token),
       };
     },
     failure: authenticationFailure,
@@ -28,8 +27,7 @@ export function requireAuth(access: "read" | "write" = "read"): MiddlewareHandle
   });
 }
 export function requireMachine(scope: string): MiddlewareHandler<Binding> {
-  return createHonoRequestGuard<Awaited<ReturnType<typeof verifyCommerceRequest>>
-  >({
+  return createHonoRequestGuard<Awaited<ReturnType<typeof verifyCommerceRequest>>, Binding>({
     verify: (request) => verifyCommerceRequest(request, "write", scope),
     failure: authenticationFailure,
     assign(event, identity) {

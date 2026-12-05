@@ -1,5 +1,5 @@
 import {it,expect,vi,afterEach} from "vitest";
-vi.mock("@/modules/structure/sso-directory", () => ({
+vi.mock("@/lib/auth/sso-directory", () => ({
   getServiceOrigin: async (key: string) => {
     const origins: Record<string, string> = {"media":"https://media.fixture.test"};
     if (!origins[key]) throw new Error("Unregistered fixture service");
